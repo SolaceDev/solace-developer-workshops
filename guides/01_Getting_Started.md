@@ -12,7 +12,6 @@ This workshop is designed for developers, architects, and technical practitioner
 
 - [What This Workshop Covers](#what-this-workshop-covers)
 - [Concepts Covered](#concepts-covered)
-- [Takeaways](#takeaways)
 - [Resources](#resources)
 
 ---
@@ -49,20 +48,6 @@ The workshop follows the Agent Development Lifecycle (ADLC). This is a structure
 | Multi-agent orchestration | Having an orchestrator agent delegate work to specialist agents |
 | A2A proxy | Bringing an external agent, built with another framework, into the mesh |
 | Workflows | Running a known process as a deterministic graph of agent and tool steps, and how that differs from dynamic orchestration |
-
----
-
-## Takeaways
-
-By the end of this workshop you will be able to:
-
-- Explain the ADLC and why agents need a lifecycle of their own
-- Describe the Solace Agent Mesh architecture and why it is built on a message broker
-- Launch an Agent Mesh environment and build agents with Quick Build
-- Use the `sam` CLI to apply declarative configuration
-- Give agents built-in tools, custom tools, and connectors to external systems
-- Connect an external A2A agent to the mesh
-- Orchestrate several specialist agents to complete a single task
 
 ---
 
