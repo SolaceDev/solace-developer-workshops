@@ -3,10 +3,8 @@
 ## Table of Contents
 
 - [What is Solace Agent Mesh](#what-is-solace-agent-mesh)
-- [General Challenges with Agentic Systems](#general-challenges-with-agentic-systems)
 - [Why Event-Driven Agents on a Proven Message Broker](#why-event-driven-agents-on-a-proven-message-broker)
   - [The Solace Advantage](#the-solace-advantage)
-  - [The integration gap is the real problem](#the-integration-gap-is-the-real-problem)
   - [Supplementary to existing event-driven investments](#supplementary-to-existing-event-driven-investments)
 - [Quick Build](#quick-build)
 - [Agent Mesh Components](#agent-mesh-components)
@@ -52,45 +50,6 @@ Every tool type presents the same interface to the calling agent. The agent core
 
 A companion CLI handles config scaffolding, declarative config push/pull to a running WebUI Entrypoint, and lifecycle management across Go and Python agent runtimes running side by side on the same broker.
 
-
----
-
-## General Challenges with Agentic Systems
-
-The hard problems in agentic systems are no longer based in model quality. GPT-4+, Claude, and Gemini all produce good results on well-scoped tasks. The hard problems are operational, appearing the moment you move from a demo to a production deployment.
-
-<div align="center">
-  <img src="./img/operational_challenges.svg" alt="Operational challenges in agentic systems" width="50%" style="box-shadow: 0 4px 8px rgb(0,200,130); border-radius: 8px;">
-</div>
-
-<details>
-    <summary>More details on Challenges</summary>
-
-    ## State management across turns and restarts
-
-    A useful agent maintains context across many turns, potentially across hours or days. Storing conversation history in process memory works until the process restarts. Storing it in a database requires solving concurrent modification, session lifecycle, and context window management as history grows. Most frameworks give you a list and leave the rest to you.
-
-    ## Reliable tool execution and recovery
-
-    Tools fail. External APIs time out, subprocesses crash, and network partitions happen mid-call. An agent that loses its place after a tool failure is not production software. You need checkpointing: a way to record execution state durably so a different process instance can resume where a dead one left off. Without it, every pod restart is a potential task loss.
-
-    ## Distributed agent communication
-
-    When an agent delegates to another agent, something has to route the request, deliver the response, and handle the case where either agent crashes mid-task. Point-to-point HTTP is fragile: the calling agent blocks waiting for a response, and if either side restarts, the task is lost. This is the common case at scale, not the edge case.
-
-    ## Unstructured data and large tool results
-
-    Tool results can be large. Embedding a full PDF, a database query result, or a large CSV in the LLM conversation context is expensive and often impossible within context window limits. You need an artifact pipeline: external storage for large results, references in the conversation, and on-demand content retrieval when the LLM needs specific data.
-
-    ## Access control across the agent call chain
-
-    Enterprise deployments cannot have every agent calling every tool with full permissions. You need per-user, per-agent, per-tool access control that propagates correctly when Agent A delegates to Agent B, which calls Tool C on behalf of User D. Most frameworks have no model for this at all. They assume a single trust boundary and stop there.
-
-    ## Reactive execution without polling
-
-    The highest-value agent use cases are not triggered by human chat messages. They are triggered by events: a new order arrives, a sensor threshold is crossed, a batch job completes, a file lands in an S3 bucket. Building this on top of an HTTP request/response model means building a polling layer, webhook infrastructure, or custom scheduling code that the application now has to maintain. That complexity belongs in the platform, not in application code.
-</details>
-
 ---
 
 ## Why Event-Driven Agents on a Proven Message Broker
@@ -133,18 +92,6 @@ Solace adds capabilities that matter specifically for distributed agent systems.
     
      The checkpoint system's correctness depends on ACK timing. An AWE acknowledges a request message at the moment it persists a checkpoint to the database, not at task completion. This is only possible because the broker tracks acknowledgment separately from delivery. Another AWE instance can resume the task from the checkpoint without the broker re-delivering the original message.
 </details>
-
-
-
-### The integration gap is the real problem
-
-Through work across enterprise AI deployments, a consistent pattern has emerged: roughly 20% of challenges relate to the AI model itself, while 80% involve connecting agents to enterprise data and systems reliably. The model question is largely solved by other tools. The integration and reliability question is not.
-
-Solace is not a hobbyist project or a cloud-native experiment. It runs in financial trading systems, logistics networks, and industrial IoT infrastructure at organizations where message loss has direct financial or safety consequences. The operational maturity, tuning tooling, and support infrastructure that come with that deployment history matter when you are running agents that coordinate actual business processes.
-
-<div align="center">
-  <img src="./img/integration_gap.svg" alt="Where enterprise AI deployments actually fail" width="50%" style="box-shadow: 0 4px 8px rgb(0,200,130); border-radius: 8px;">
-</div>
 
 ### Supplementary to existing event-driven investments
 
