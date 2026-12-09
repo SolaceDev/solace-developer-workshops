@@ -1,0 +1,21 @@
+kind: manifest
+name: 13-event-mesh-entrypoint
+description: Adds an event mesh entrypoint that triggers the travel planning workflow from broker events
+target:
+  url: http://localhost:8800
+resources:
+  toolsets:
+    - travel-planner
+  connectors:
+    - flights-db
+    - hotels-db
+    - places-mcp
+  agents:
+    - FlightSearchAgent
+    - HotelSearchAgent
+    - LocalExperiencesAgent
+    - TravelOrchestratorAgent
+  workflows:
+    - TravelPlanningWorkflow
+  entrypoints:
+    - trip-requests

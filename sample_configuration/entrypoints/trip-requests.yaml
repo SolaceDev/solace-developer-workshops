@@ -1,0 +1,45 @@
+kind: entrypoint
+name: trip-requests
+description: "Listens for trip request events on the local Solace broker, runs TravelPlanningWorkflow for each one, and publishes the finished plan back to the broker."
+spec:
+  type: event_mesh
+  values:
+    # The local broker started by setup_broker.sh. sam config loads these
+    # values from the .env file at the root of the repository.
+    broker_url: ${SOLACE_BROKER_URL}
+    broker_vpn: ${SOLACE_BROKER_VPN}
+    broker_username: ${SOLACE_BROKER_USERNAME}
+    broker_password: ${SOLACE_BROKER_PASSWORD}
+
+    event_rules:
+      - name: plan_requested_trips
+        # Topic levels: <org>/<domain>/<entity>/<verb>/<version>/<origin>/<destination>
+        # The > wildcard matches any origin and destination.
+        subscriptions:
+          - topic: "acme/travel/trip/requested/v1/>"
+        messageFormat: json
+
+        # Send every matching event straight to the workflow. The workflow
+        # declares an input_schema, so the fields of the JSON payload become
+        # workflow.input.origin, workflow.input.destination, and so on.
+        targetWorkflowName: TravelPlanningWorkflow
+        inputExpression: "input.payload:"
+
+        # Acknowledge the event only after the workflow finishes, so a request
+        # is not lost if the run fails. The workflow times out after 10 minutes.
+        acknowledgmentPolicy:
+          mode: on_completion
+          timeoutSeconds: 660
+
+        # Publish the plan, or the error, back to the broker for any
+        # interested system to consume.
+        successOutput:
+          enabled: true
+          topic: "acme/travel/trip/planned/v1"
+          topicType: static
+          responseType: structured
+        errorOutput:
+          enabled: true
+          topic: "acme/travel/trip/failed/v1"
+          topicType: static
+          responseType: error

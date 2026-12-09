@@ -100,5 +100,14 @@
     "tags": [
       "Hands-On"
     ]
+  },
+  {
+    "id": "s14",
+    "title": "Event Mesh Entrypoint",
+    "description": "Learn what entrypoints are, and add an event mesh entrypoint that runs the travel planning workflow whenever a trip request event arrives on the broker",
+    "triggerFile": "guides/13_event_mesh_entrypoint.md",
+    "tags": [
+      "Hands-On"
+    ]
   }
 ]

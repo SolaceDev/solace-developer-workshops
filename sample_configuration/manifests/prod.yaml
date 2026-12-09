@@ -17,3 +17,5 @@ resources:
     - TravelOrchestratorAgent
   workflows:
     - TravelPlanningWorkflow
+  entrypoints:
+    - trip-requests
