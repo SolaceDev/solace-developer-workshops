@@ -18,14 +18,14 @@
     "description": "Plans a 5-day Singapore to Tokyo trip through the TravelOrchestratorAgent, with flights, hotels, restaurants, weather, and a budget.",
     "category": "Workshop Demo",
     "command": "11a-singapore-tokyo",
-    "initialPrompt": "@TravelOrchestratorAgent Plan a 5-day trip from Singapore to Tokyo for 2 people.\nDeparture: 10 days from today. Return: 5 days later.\nWe enjoy Japanese cuisine, cultural sites, and outdoor activities.\nInclude flights, hotels, restaurants, weather forecast, and full budget breakdown."
+    "initialPrompt": "Plan a 5-day trip from Singapore to Tokyo for 2 people.\nDeparture: 10 days from today. Return: 5 days later.\nWe enjoy Japanese cuisine, cultural sites, and outdoor activities.\nInclude flights, hotels, restaurants, weather forecast, and full budget breakdown."
   },
   {
     "name": "11b - Plan Nairobi to Buenos Aires Trip",
     "description": "Asks the TravelOrchestratorAgent for the best connecting route and total cost from Nairobi to Buenos Aires.",
     "category": "Workshop Demo",
     "command": "11b-nairobi-buenos-aires",
-    "initialPrompt": "@TravelOrchestratorAgent I want to travel from Nairobi to Buenos Aires next month.\n2 adults, economy class, mid-range hotels. Best route and estimated total cost?"
+    "initialPrompt": "I want to travel from Nairobi to Buenos Aires next month.\n2 adults, economy class, mid-range hotels. Best route and estimated total cost?"
   },
   {
     "name": "11c - Plan Bali Beach Holiday",
@@ -39,6 +39,6 @@
     "description": "Plans a 4-day London to Paris trip; the TravelOrchestratorAgent routes it to TravelPlanningWorkflow and WeatherAdvisorAgent.",
     "category": "Workshop Demo",
     "command": "12a-london-paris-workflow",
-    "initialPrompt": "@TravelOrchestratorAgent Plan a 4-day trip from London to Paris for 2 people.\nDeparture: 10 days from today. Return: 4 days later.\nWe love French food, museums, and parks.\nInclude flights, hotels, restaurants, weather forecast, and full budget breakdown."
+    "initialPrompt": "Plan a 4-day trip from London to Paris for 2 people.\nDeparture: 10 days from today. Return: 4 days later.\nWe love French food, museums, and parks.\nInclude flights, hotels, restaurants, weather forecast, and full budget breakdown."
   }
 ]

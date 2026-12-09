@@ -17,7 +17,7 @@ Test each agent on its own, then run the full travel plan through the orchestrat
 **FlightSearchAgent**
 
 ```
-@FlightSearchAgent Find economy flights from Singapore to Tokyo
+Find economy flights from Singapore to Tokyo
 ```
 
 <div align="center">
@@ -25,29 +25,29 @@ Test each agent on its own, then run the full travel plan through the orchestrat
 </div>
 
 ```
-@FlightSearchAgent Find business class flights from Bangalore to San Francisco
+Find business class flights from Bangalore to San Francisco
 ```
 
 **HotelSearchAgent**
 
 ```
-@HotelSearchAgent Find 5-star hotels in Tokyo under $500 per night
+Find 5-star hotels in Tokyo under $500 per night
 ```
 
 ```
-@HotelSearchAgent Find beachfront resort hotels in Phuket with pool and spa
+Find beachfront resort hotels in Phuket with pool and spa
 ```
 
 **LocalExperiencesAgent**
 
 ```
-@LocalExperiencesAgent Find Japanese restaurants and cultural attractions in Tokyo
+Find Japanese restaurants and cultural attractions in Tokyo
 ```
 
 **WeatherAdvisorAgent**
 
 ```
-@WeatherAdvisorAgent What will the weather be like in Tokyo next week? What should I pack?
+What will the weather be like in Tokyo next week? What should I pack?
 ```
 
 <div align="center">
@@ -61,14 +61,14 @@ Test each agent on its own, then run the full travel plan through the orchestrat
 Start a new chat for each prompt.
 
 ```
-@TravelOrchestratorAgent Plan a 5-day trip from Singapore to Tokyo for 2 people.
+Plan a 5-day trip from Singapore to Tokyo for 2 people.
 Departure: 10 days from today. Return: 5 days later.
 We enjoy Japanese cuisine, cultural sites, and outdoor activities.
 Include flights, hotels, restaurants, weather forecast, and full budget breakdown.
 ```
 
 ```
-@TravelOrchestratorAgent I want to travel from Nairobi to Buenos Aires next month.
+I want to travel from Nairobi to Buenos Aires next month.
 2 adults, economy class, mid-range hotels. Best route and estimated total cost?
 ```
 

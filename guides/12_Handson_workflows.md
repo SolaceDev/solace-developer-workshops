@@ -122,7 +122,7 @@ sam config apply --manifest sample_configuration/manifests/12-workflows.yaml
 Start a new chat and send:
 
 ```
-@TravelOrchestratorAgent Plan a 4-day trip from London to Paris for 2 people.
+Plan a 4-day trip from London to Paris for 2 people.
 Departure: 10 days from today. Return: 4 days later.
 We love French food, museums, and parks.
 Include flights, hotels, restaurants, weather forecast, and full budget breakdown.
