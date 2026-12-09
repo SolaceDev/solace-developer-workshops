@@ -13,7 +13,7 @@ Create the four travel agents:
 
 ## Step 1: Create FlightSearchAgent in the web UI
 
-1. Go to **Builder → Agent Management → Add Agent → Create New Agent**
+1. Go to **Builder → Agents → Add Agent → Create New Agent**
 1. Click **Create Manually**
 
     <div align="center">
@@ -218,7 +218,7 @@ sam config apply --manifest sample_configuration/manifests/09-agents.yaml
 
 ## Verify the agents
 
-1. Go to **Builder → Agent Management**
+1. Go to **Builder → Agents**
 1. Confirm `FlightSearchAgent`, `HotelSearchAgent`, `LocalExperiencesAgent`, and `TravelOrchestratorAgent` are listed and deployed
 
 ---
