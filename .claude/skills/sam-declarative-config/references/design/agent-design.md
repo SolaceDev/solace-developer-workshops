@@ -240,10 +240,12 @@ let the prompt time out before the tool runs. Use it for:
   sending email, modifying production records.
 
 HIL is a per-tool feature. It reaches `builtin` and `builtin-group` entries,
-MCP connector tools, `openapi` tools, and tools from a `kind: toolset` package.
-The author surface varies by where the tool is declared.
+the tools of every connector type that provides tools (MCP, `api`/`openapi`,
+SQL, Slack, knowledge base, document and graph databases, search, event
+mesh), and tools from a `kind: toolset` package. The author surface varies by
+where the tool is declared.
 
-Three exclusions to know before you plan around it:
+Two exclusions to know before you plan around it:
 
 - **`tool_type: sam_remote` no longer exists** — it is rejected at startup with
   a migration error, so there is no such entry to carry a `hil:` block.
@@ -251,11 +253,24 @@ Three exclusions to know before you plan around it:
   tools are registered outside the boot path that installs HIL configs, so
   nothing gates them and nothing warns. If a skill-bundled tool needs approval,
   it has to move to a toolset or a builtin entry.
-- **On a `kind: connector` resource, `hil:` is honoured only for `type: mcp`.**
-  Every other connector type drops it while emitting the tool entry, with no
-  warning and no validation error. `type: api` is the one to watch: it emits an
-  `openapi` tool, so the block looks like it belongs. Author it on a
-  hand-written `tool_type: openapi` entry instead.
+
+On a `kind: connector` resource, every connector type that provides tools takes
+`values.hil` (a `tools:` map plus optional top-level defaults), and the gate
+applies to every agent that uses the connector. The `tools:` keys are role
+names such as `sql_query` or `slack_send_message`, not the registered `<role>_<suffix>`
+tool name; for `api` they are the snake_case operation tool name (`delete_user`,
+not `deleteUser`), and MCP keys stay the registered tool name. The connector
+reference for each type lists its roles. When you save a connector, leaving `hil`
+out keeps the stored gate, writing `hil` replaces the whole block, and
+`hil: {}` removes it. An unknown key you write is refused at save (except `mcp`,
+whose keys are checked when the agent starts, and an `api` connector whose spec
+the platform cannot read from an upload or its `specification_url`, where the
+save only warns and a key naming no operation stops the bound agents from
+starting or is not applied when an agent selects operations with an
+`allow_list`), and so is an approval field set to null.
+A stored key the save didn't change that no longer names a tool, because a spec
+upload or an `event_mesh` operation rename dropped it, is removed and the save
+warns you.
 
 ### Entry-level HIL
 
@@ -299,10 +314,10 @@ Fields:
 parsed, passes validation, and is then discarded — no gate, no warning.
 
 The gate applies to agent tool calls. The same `hil:` block on a workflow's
-`tools:` entry is parsed and validated but not enforced: a `type: tool` node
-dispatches the tool without asking, the workflow names the affected tools at
-startup and warns once per tool per run, and the audit log records each such
-dispatch with `approvalReason: enforcement_disabled`. Route a tool that needs
+`tools:` entry, or a connector's gate on a tool a workflow node binds, is parsed
+and validated but not enforced: a `type: tool` node dispatches the tool without
+asking, the workflow names the affected tools at startup and warns once per tool
+per run, and the audit log records each such dispatch. Route a tool that needs
 approval through an agent node.
 
 ### Per-tool HIL on a multi-tool entry
@@ -317,6 +332,7 @@ but the sub-map is read for every entry type:
 # In a `kind: connector`, `type: mcp` resource:
 spec:
   type: mcp
+  subtype: remote
   values:
     server_url: "https://mcp.atlassian.com/v1/mcp"
     hil:
@@ -332,9 +348,9 @@ spec:
 
 #### Which name to key on
 
-The keys must match the tool's **registered** name — the name Agent Mesh ends up using,
-not the raw string the source advertises. Getting this wrong now **fails config
-load** on an entry that registered its full tool surface, naming the key and
+On a `tools:` entry, the keys must match the tool's **registered** name — the name
+Agent Mesh ends up using, not the raw string the source advertises. Getting this
+wrong now **fails config load** on an entry that registered its full tool surface, naming the key and
 what the entry did register. It is tolerated only where the tool's absence is
 not the author's doing: an entry whose backend was unreachable at startup, or
 one that filtered the tool out with `allow_list`/`deny_list`.
@@ -343,6 +359,9 @@ one that filtered the tool out with `allow_list`/`deny_list`.
   `listUsers` becomes `list_users`. No prefix is applied.
 - **`builtin-group`** — the member's plain builtin name, e.g. `delete_artifact`.
 - **`mcp`** — the advertised name, with the two transformations below.
+- **A `kind: connector` resource of another type** — the role name (`sql_query`,
+  `slack_send_message`), not the registered name; for `api`, the snake_case operation
+  tool name (`delete_user`).
 
 For MCP specifically:
 
@@ -497,12 +516,12 @@ Split when the agent's responsibilities become distinctly different — when the
 
 ### How Peer Delegation Works
 
-The original agent becomes a coordinator. It discovers specialist agents through their agent cards and routes tasks based on capability matching. No explicit wiring needed — the delegating agent finds the right peer by matching the task to capability descriptions.
+The original agent becomes a coordinator. It discovers specialist agents through their agent cards and routes tasks based on capability matching. There is no routing code to write — the delegating agent finds the right peer by matching the task to capability descriptions — but it can call only the peers its allow list names. A new agent with no allow list, or an empty one, calls none and can then only fork copies of itself; an empty list on an existing agent removes every peer it had.
 
 Configure with:
 ```yaml
 inter_agent_communication:
-  allow_list: ["*"]              # or specific agent patterns
+  allow_list: ["*"]              # or the exact names of the specialists, or patterns
   request_timeout_seconds: 120
 ```
 
@@ -557,10 +576,10 @@ Use descriptive, extension-appropriate filenames:
 Large tool outputs are saved as artifacts automatically. Two settings control where the line falls; the defaults suit most agents:
 ```yaml
 tool_result_auto_artifact_threshold_bytes: 8192    # default
-tool_result_inline_truncation_bytes: 102400         # default
+tool_result_inline_truncation_bytes: 65536         # default
 ```
 
-A text result at or below 8 KB is shown to the LLM inline (and also saved); above it, the result is saved as an artifact and the LLM gets a reference instead of the content. 100 KB is the absolute ceiling on anything returned inline. Lower the first value for an agent whose tools return bulky text it rarely needs to read in full.
+A text result at or below 64 KB is shown to the LLM inline (and also saved); above it, the result is saved as an artifact and the LLM gets a reference instead of the content, so give an agent whose tools return more than that `load_artifact` to read it. 64 KB is also the absolute ceiling on anything returned inline: a larger result is shortened, with a note on how to read the rest, or saved as an artifact, of which the LLM sees a reference plus the result's small fields and queries the rest. Lower the first value for an agent whose tools return bulky text it rarely needs to read in full.
 
 ---
 

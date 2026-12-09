@@ -1,7 +1,10 @@
 ---
+published: true
 title: Creating Skills
 description: Author, package, upload, and attach a skill bundle — the end-to-end flow for shipping named instruction and tool bundles into a running mesh through the Platform service.
 sidebar_position: 640
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Creating Skills
@@ -15,7 +18,7 @@ flowchart LR
   a[Author] --> b[Test Locally] --> c[Package] --> d[Upload] --> e[Attach]
 ```
 
-1. Author the skill directory with the Agent Mesh CLI.
+1. Author the skill directory with the Solace Agent Mesh CLI.
 2. Test the skill locally against a host build.
 3. Package it into an uploadable zip with `sam skill package`.
 4. Upload the zip through the Skills page in the Agent Mesh UI.
@@ -33,8 +36,8 @@ This writes a `skills/weather/` directory with a `SKILL.md`, a `references/` dir
 
 Use `sam skill sync` from the skill directory to re-vendor the embedded SDK for Go-tool skills after upgrading `sam`.
 
-:::tip Let your AI coding assistant write the tool
-Run `sam ai-assistance skill install` at your repository root to install the Solace Agent Mesh authoring skills. Your AI coding assistant (Claude Code, Cursor, and similar) then knows the `samtoolsdk` (Go) and `sam-tool-sdk` (Python) APIs and can fill in the scaffolded skill tool for you.
+:::tip Let Your AI Coding Assistant Write the Tool
+Install the Agent Mesh authoring skills, and your AI coding assistant can use the `samtoolsdk` (Go) and `sam-tool-sdk` (Python) APIs to fill in the scaffolded skill tool for you. See [Building with an AI Coding Assistant (Early Access)](./ai-coding-assistant.md).
 :::
 
 ### The Bundle Layout
@@ -43,18 +46,18 @@ A skill is one directory. The directory name is the skill's identifier — the a
 
 ```text
 skills/
-  manim/
+  contracts/
     SKILL.md                    # required
     references/                 # optional reference material
-      api_reference.md
+      clause_types.md
       examples.md
     assets/                     # optional static assets
-      template.tex
+      summary_template.md
     tools/                      # optional bundled tools
       manifest.yaml             # tool manifest
-      render_manim/             # one directory per tool
+      extract_clauses/          # one directory per tool
         pyproject.toml
-        render_manim_tool.py
+        extract_clauses_tool.py
 ```
 
 The `SKILL.md` file is the only required element. Everything else is optional. A skill that only ships instructions has no `tools/`. A skill that only ships tools has a minimal `SKILL.md` and no `references/`.
@@ -65,16 +68,16 @@ The `SKILL.md` file is the only required element. Everything else is optional. A
 
 ```markdown
 ---
-name: manim
-description: Render mathematical animations and diagrams using the Manim library. Use when the user asks for math animations, geometric visualizations, or algorithm walkthroughs.
+name: contracts
+description: Extract and summarize clauses from contract documents. Use when the user asks to review a contract, find obligations or renewal terms, or compare two agreements.
 ---
 
-# Manim skill
+# Contracts skill
 
-When the user requests an animation, draft a short Manim script, then call
-`manim__render_manim` to produce the video artifact.
+When the user shares a contract, call `contracts__extract_clauses` on the
+document artifact, then summarize the clauses using `assets/summary_template.md`.
 
-See `references/api_reference.md` for the Manim API subset this skill supports.
+See `references/clause_types.md` for the clause categories this skill recognizes.
 ```
 
 The `description` field is the trigger text the large language model (LLM) sees during skill discovery. Write it so the model can tell from one sentence whether the skill applies to the task. Avoid restating the skill name; lead with the user-visible problem the skill solves.
@@ -88,19 +91,32 @@ A skill that ships tools declares them in `tools/manifest.yaml`. The manifest is
 The naming convention is `<skill_name>__<tool_name>` — two underscores between the skill and the tool. The convention exists because LLM providers restrict tool names to alphanumerics, underscores, and hyphens, so the separator must avoid `:` and `/`.
 
 ```yaml
-# skills/manim/tools/manifest.yaml
+# skills/contracts/tools/manifest.yaml
 version: 1
 tools:
-  render_manim:
+  extract_clauses:
     runtime: python
-    executable: render_manim
-    tool_dir: render_manim
+    executable: extract_clauses
+    tool_dir: extract_clauses
     timeout_seconds: 120
 ```
 
-`runtime` is `python` or `go`. It tells the Secure Tool Runtime whether to set `PYTHONPATH` at invocation time; omitting it on a Python tool breaks the entry-point probe. `sam skill init --with-tool --lang python` scaffolds this field for you.
+The `runtime` field is `python` or `go`. The `sam` CLI uses it to build the tool when you run `sam skill validate`, `sam skill package`, or `sam config apply`. With `go`, the CLI compiles the Go source in `tool_dir`. With `python`, it installs the tool and its dependencies into `<tool_dir>/python/`. If you omit `runtime`, the CLI infers it from the contents of `tool_dir`: a `go.mod` file means Go, and a `pyproject.toml` or `requirements.txt` file means Python.
 
-`executable` is the binary or script the Secure Tool Runtime invokes; `tool_dir` is the subdirectory of `tools/` that holds the tool's files. The same tool is invoked from the agent's perspective as `manim__render_manim` — the prefix comes from the bundle's directory name.
+Even so, declare `runtime: python` on every Python tool. The `sam skill validate` command sets `PYTHONPATH` for its schema check only when the entry declares `runtime: python`, so the check fails for a Python tool that leaves the field out. The Secure Tool Runtime does not read `runtime`. When `tool_dir` contains a `python/` directory, the Secure Tool Runtime adds it to `PYTHONPATH`. The `sam skill init --with-tool` command scaffolds `runtime`, `tool_dir`, and `executable` for you.
+
+`executable` is the binary or script the Secure Tool Runtime invokes; `tool_dir` is the subdirectory of `tools/` that holds the tool's files. The same tool is invoked from the agent's perspective as `contracts__extract_clauses` — the prefix comes from the bundle's directory name.
+
+The `timeout_seconds` field sets the wall-clock budget for a single invocation. The Secure Tool Runtime terminates a tool process that overruns that budget. When the manifest omits the field, a timeout the tool declares itself applies instead (`samtoolsdk.WithTimeout` in a Go tool). When neither sets a value, a 300-second default applies. For more information, see [Timeouts](./tools.md#timeouts) in Configuring Tools.
+
+:::warning
+For any tool that calls an LLM from its own process, set `timeout_seconds` to a value between 241 and 300 seconds, or leave it unset to get the 300-second default.
+
+The range has a floor and a ceiling, and both matter:
+
+- **Below 241 seconds**, the Secure Tool Runtime terminates the process mid-call. An in-tool LLM call carries its own 240-second cap, and the tool can turn that cap into an error it reports itself only when its execution timeout outlasts the cap. Below the cap the invocation fails with `TOOL_TIMEOUT` instead.
+- **Above 300 seconds**, the calling agent stops waiting before the tool answers. A skill-bundled tool's manifest timeout governs only the Secure Tool Runtime; the agent's own wait window is fixed at the default. The tool keeps running, its result is discarded, and the agent reports a timeout that says nothing about what the tool was doing.
+:::
 
 A bundled tool can be Python or Go. The two share the manifest structure; what differs is whether the executable is a Python script run from a virtual environment alongside it, or a compiled Go binary.
 
@@ -117,14 +133,15 @@ uv pip install --target python/ sam-tool-sdk .
 
 #### Go Tools
 
-Go skill tools are single-binary tools built with `pkg/samtoolsdk`. `sam skill init <name> --with-tool` (or `--lang go`) scaffolds a Go tool — `go.mod`, a sample `samtoolsdk` tool, and the manifest entry — and `sam skill sync` re-vendors the embedded SDK afterward. The manifest entry points at the compiled binary rather than a script path:
+Go skill tools are single-binary tools built with `pkg/samtoolsdk`. `sam skill init <name> --with-tool` (or `--lang go`) scaffolds a Go tool — `go.mod`, a sample `samtoolsdk` tool, and the manifest entry — and `sam skill sync` re-vendors the embedded SDK afterward. The manifest entry names the compiled binary the build produces in `tool_dir` rather than a script path:
 
 ```yaml
 # skills/charts/tools/manifest.yaml
 version: 1
 tools:
   render_chart:
-    executable: bin/render-chart
+    tool_dir: render_chart
+    executable: render_chart
     timeout_seconds: 30
 ```
 
@@ -143,9 +160,9 @@ The tool is offered to the agent automatically whenever any loaded skill has an 
 
 ```text
 instantiate_template(
-  # source — one of:
+  # source - one of:
   skill_name:      string,            # a skill-bundled asset: the skill that owns it (+ asset)
-  asset:           string,            #   path under assets/ — a template `.samt`, or a plain file to copy
+  asset:           string,            #   path under assets/ - a template `.samt`, or a plain file to copy
   source_artifact: string,            # OR a standalone packaged template (.samt) in this session
 
   output_filename: string,            # optional: name for the saved artifact
@@ -180,10 +197,10 @@ A template's contract is a `.template.yaml` **sidecar**. You author it when pack
 template:
   file: report.html                       # the asset this sidecar describes, relative to assets/
   output_filename: quarterly_report.html  # default output name; the tool's output_filename arg overrides
-  mime_type: text/html                    # MIME the output is saved with — must be a text type
+  mime_type: text/html                    # MIME the output is saved with - must be a text type
   description: Quarterly sales summary with a per-month table
 
-substitutions:                            # Layer 1 — bound at instantiate time
+substitutions:                            # Layer 1 - bound at instantiate time
   report_title:
     description: H1 title shown at the top of the report
     default: "Quarterly Report"
@@ -192,7 +209,7 @@ substitutions:                            # Layer 1 — bound at instantiate tim
     description: Name the report is attributed to
     required: true
 
-data_inputs:                              # Layer 2 — bound at serve time, satisfied by session artifacts
+data_inputs:                              # Layer 2 - bound at serve time, satisfied by session artifacts
   sales_rows:
     description: One row per month, oldest first
     artifact: sales_data.json             # the artifact name the template's embeds/Liquid reference
@@ -231,7 +248,13 @@ An entry uses either `schema` (JSON) or `columns` (CSV), never both. This valida
 
 ### Authoring a Standalone Template
 
-A template does not have to be committed into a skill up front. A report an agent already built can be turned into a **reusable, portable template** dynamically with the built-in `sam-templates` skill, then rendered later — with the same `instantiate_template` tool — from any session or project. This is the authoring counterpart to the use flow above.
+A template does not have to be committed into a skill up front. A report an agent already built can be turned into a **reusable, portable template** dynamically with the built-in `sam-templates` skill, then rendered later — with the same `instantiate_template` tool — from any session or project. This is the authoring counterpart to the use flow above. The `sam-templates` skill is not attached to agents by default. To attach it, use one of these methods:
+
+- In the agent's **Skills** panel, select **Reusable Report Templates** under **Built-in Skills**.
+- In a declarative configuration agent file, add `sam-templates` to the agent's `skillRefs:` list.
+- In a filesystem agent configuration, add `- name: sam-templates` under `skills:`.
+
+Until the agent loads the skill, the agent cannot call `verify_template_candidate` or `package_template`.
 
 The lifecycle uses three more tools the skill surfaces:
 
@@ -239,7 +262,7 @@ The lifecycle uses three more tools the skill surfaces:
 - **`package_template`** — after `verify_template_candidate` passes, packages the same `body_artifact` + `sidecar` into a single downloadable **`.samt`** file (MIME `application/vnd.sam-template+zip`) that bundles the raw body (embeds preserved) and the sidecar into one self-contained file. Its name keeps the render format ahead of the extension (`report.html.samt`). It is binary, so the embeds inside survive download unresolved — it stays a reusable template, not a rendered report.
 - **`read_template`** — inspects a `.samt`'s sidecar contract (the `substitutions` and `data_inputs`) without instantiating it — for a session artifact (`source_artifact`) or a skill-bundled template (`skill_name` + `asset`) — so the caller knows which substitutions to supply and which data artifacts to create first.
 
-The single `.samt` file is the deliverable. It can be instantiated directly later with `instantiate_template` (`source_artifact`), dropped into a project so any chat there can render it, or dropped as that one file into a skill's `assets/` to become a bundled template like the preceding one.
+The single `.samt` file is the deliverable. It can be instantiated directly later with `instantiate_template` (`source_artifact`), dropped into a project so any chat whose agent has `sam-templates` attached can render it, or dropped as that one file into a skill's `assets/` to become a bundled template like the preceding one.
 
 ## Step 2: Test Locally
 
@@ -286,13 +309,13 @@ Select a skill's row to open its side panel, which shows the skill description, 
 
 ### Built-In Skills
 
-The skills list also shows curated built-in skills that you attach to an agent by name without uploading anything. The current built-ins are `sam-docs`, `sam-excel`, `sam-knowledge`, `sam-scheduling`, and `sam-templates`. The `sam-` name prefix is reserved for these. The attach dialog surfaces each by its human-readable display name — for example, `sam-excel` appears as **Excel Workbooks** and `sam-templates` as **Reusable Report Templates**.
+The skills list also shows curated built-in skills that you attach to an agent by name without uploading anything. The current built-ins are `sam-docs`, `sam-docx`, `sam-excel`, `sam-knowledge`, `sam-pptx`, `sam-scheduling`, and `sam-templates`. The `sam-` name prefix is reserved for these. The Skills panel lists each by its human-readable display name. For example, `sam-excel` appears as **Excel Workbooks**, `sam-docx` as **Word Documents**, `sam-pptx` as **PowerPoint Decks**, and `sam-templates` as **Reusable Report Templates**. When the Builder creates an agent that has Document Tools, it attaches `sam-pptx` automatically. When the Builder changes the skills of an existing agent that has Document Tools, it attaches `sam-pptx` again, even if you removed it. If a Builder edit adds Document Tools without changing the agent's skills, attach `sam-pptx` yourself. Agents that you deploy with `sam config apply` do not get `sam-pptx` automatically.
 
 ## Step 5: Attach the Skill to an Agent
 
 A skill does nothing until an agent references it. Open an agent for editing (or create a new one) and select **Add Skills** in the **Skills** section:
 
-1. The agent-edit page swaps in an inline **Skills** panel with two sections: **Built-in Skills** (the curated `sam-*` catalog, listed by human-readable display name — for example `sam-excel` appears as **Excel Workbooks**) and **Custom Skills** (skills your organization has uploaded). Select the checkbox next to each skill you want to attach, then select **Apply**.
+1. The agent-edit page swaps in an inline **Skills** panel with two sections: **Built-in Skills** (the curated `sam-*` catalog, listed by human-readable display name) and **Custom Skills** (skills your organization has uploaded). Select the checkbox next to each skill you want to attach, then select **Apply**.
 2. For a skill whose bundled tools declare configuration fields, the agent editor renders a per-skill configuration form. Fill in the values for this agent: one agent might point the skill at staging, another at production. Secret fields show a masked input; a stored secret displays as unchanged until you clear and replace it.
 
 Save and deploy the agent. The agent loads its attached skills on demand at runtime: the LLM calls `load_skill` when it decides a skill applies to the current task, which injects the body of `SKILL.md` into the conversation and registers the skill's bundled tools so they become callable on the next turn.
@@ -303,9 +326,9 @@ If you developed an agent and its skills together, the bundled upload flow accep
 
 ## How Agents Load Skills at Runtime
 
-Skills load lazily. Declaring any entry under an agent's `skills` list is what enables skill loading on that agent — the `load_skill` and `unload_skill` tools are registered automatically when the list is non-empty. You do not add them to the agent's tool list yourself.
+Skills load lazily. Declaring any entry under an agent's `skills` list enables skill loading on that agent. The `load_skill` and `unload_skill` tools are registered automatically when the list is non-empty. You do not add them to the agent's tool list yourself.
 
-At runtime the LLM calls `load_skill` when it decides a skill applies to the current task. `load_skill` injects the body of `SKILL.md` into the conversation and registers the skill's bundled tools so they become callable on the next turn. `unload_skill` reverses both. While a skill is loaded the agent can also call `list_skill_resources`, `read_skill_resource`, and `grep_skill_resources` to walk the skill's `references/` directory.
+At runtime the LLM calls `load_skill` when it decides a skill applies to the current task. `load_skill` injects the body of `SKILL.md` into the conversation and registers the skill's bundled tools so they become callable on the next turn. The `unload_skill` tool tells the LLM to disregard those instructions and hides the skill's bundled tools from the session. While a skill is loaded the agent can also call `list_skill_resources`, `read_skill_resource`, and `grep_skill_resources` to browse and read the files in the skill's `references/` and `assets/` directories.
 
 This lazy-loading model is the point of the skill abstraction. An agent with 20 available skills only pays the prompt-size cost of the skills it actually loads for a given task.
 
@@ -313,9 +336,9 @@ This lazy-loading model is the point of the skill abstraction. An agent with 20 
 
 A skill has two consumers — the Agent-Workflow Executor that runs the agent's LLM loop, and the Secure Tool Runtime that executes the skill's tools. Only the Secure Tool Runtime touches the filesystem; the Agent-Workflow Executor learns about skills indirectly.
 
-The Secure Tool Runtime scans the skills directory at startup, reads each `SKILL.md`, parses the bundled-tool manifest, and stands up a worker that subscribes to the broker topics carrying invocations for each `<skill>__<tool>` name. It also broadcasts a skill-init message per skill carrying the metadata (description, bundled tools, whether the skill has `references/`). When the skill bundle changes — a re-built tool, an edited `SKILL.md` — the Secure Tool Runtime rediscovers and broadcasts again.
+The Secure Tool Runtime scans the skills directory at startup, reads each `SKILL.md`, parses the bundled-tool manifest, and stands up a worker that subscribes to the event broker topics carrying invocations for each `<skill>__<tool>` name. It also broadcasts a skill-init message per skill carrying the metadata (description, bundled tools, whether the skill has `references/`). When the skill bundle changes — a re-built tool, an edited `SKILL.md` — the Secure Tool Runtime rediscovers and broadcasts again.
 
-The agent subscribes to skill-init messages, filters by the names in its `skills` list, and uses the broadcast metadata to populate `load_skill`'s catalogue. When `load_skill` runs, the agent registers the bundled tools as built-in tools routed to the Secure Tool Runtime under the prefixed name. Invocations from the LLM flow through the Agent-Workflow Executor to the Secure Tool Runtime worker over the broker.
+The agent subscribes to skill-init messages, filters by the names in its `skills` list, and uses the broadcast metadata to populate `load_skill`'s catalogue. When `load_skill` runs, the agent registers the bundled tools as built-in tools routed to the Secure Tool Runtime under the prefixed name. Invocations from the LLM flow through the Agent-Workflow Executor to the Secure Tool Runtime worker over the event broker.
 
 The implication: if you change a skill's directory structure or rename it, the Secure Tool Runtime has to see the change. Re-upload through the Agent Mesh UI, or restart the Secure Tool Runtime when running from a filesystem path.
 
@@ -324,7 +347,7 @@ The implication: if you change a skill's directory structure or rename it, the S
 To fix a bug, add a parameter, or change behavior in a deployed skill, re-upload the new package without deleting and recreating the skill record, which would break agent associations:
 
 1. On the Skills page, open the row's **⋯** menu and select **Re-upload**. The **Re-upload Skill** page opens; upload the new `weather.zip` and select **Re-upload Skill** at the bottom. The Secure Tool Runtime re-syncs the package and re-runs discovery.
-2. Running agents pick up the change on the next `load_skill` call or a new session, with no redeploy required.
+2. The platform redeploys the agents that use the skill, and the redeployed agents load the new version.
 
 A re-upload that fails validation leaves the existing package intact. A re-upload that uploads cleanly but then fails discovery transitions the skill to `Failed`. The new package is active and the old one is not retained.
 
@@ -341,7 +364,7 @@ agents:
     instructions: "You are a helpful assistant."
     skills_base_path: "${SAM_SKILLS_DIR}"
     skills:
-      - name: manim
+      - name: contracts
       - name: data_viz
 ...
 ```
@@ -354,7 +377,7 @@ During development, symlink each skill from your repository into `~/.config/sam/
 ln -s "$PWD/skills/weather" ~/.config/sam/skills/weather
 ```
 
-To distribute a skill to another host, tar or zip the directory, ship it, unpack it into the target's skills directory, and restart the Agent-Workflow Executor and Secure Tool Runtime:
+To distribute a skill to another host, create a tar or zip archive of the directory, ship it, unpack it into the target's skills directory, and restart the Agent-Workflow Executor and Secure Tool Runtime:
 
 ```bash
 tar -czf weather-skill.tar.gz -C ~/.config/sam/skills weather

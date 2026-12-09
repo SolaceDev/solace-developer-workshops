@@ -3,15 +3,17 @@ published: true
 title: How Agent Mesh Manages Workloads
 description: "The three workload classes that make up an Agent Mesh deployment: what each one owns, the trust boundaries between them, and how they collapse into a single process for desktop mode."
 sidebar_position: 570
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # How Agent Mesh Manages Workloads
 
-Agent Mesh is built from three workload classes: the *Entrypoint Executor*, the *Agent-Workflow Executor*, and the *Secure Tool Runtime*. In a production deployment they run as separate processes connected by an event broker. In desktop mode they collapse into a single process with an in-memory event broker, but the workload boundaries and the responsibilities that follow hold either way.
+Solace Agent Mesh is built from three workload classes: the *Entrypoint Executor*, the *Agent-Workflow Executor*, and the *Secure Tool Runtime*. In a production deployment they run as separate processes connected by an event broker. In desktop mode they collapse into a single process with an in-memory event broker, but the workload boundaries and the responsibilities that follow hold either way.
 
 ## The Three Workload Classes in One Line Each
 
-- **Entrypoint Executor** — Hosts one or more entrypoints: the HTTP-and-event-broker bridge for sessions, authentication, Server-Sent Events (SSE) streaming for the Web UI, and the other transport types (Slack, Teams, email, event mesh, Model Context Protocol (MCP)).
+- **Entrypoint Executor** — Hosts one or more entrypoints: the HTTP-and-event-broker bridge for sessions, authentication, Server-Sent Events (SSE) streaming for the Web UI, and the other transport types (Slack, Teams, event mesh, Model Context Protocol (MCP)).
 - **Agent-Workflow Executor** — Loads agent configurations, runs the large language model (LLM) loop, dispatches tool calls, executes workflows.
 - **Secure Tool Runtime** — Sandboxed executor for remote tools (Python scripts and Go binaries).
 
@@ -29,7 +31,6 @@ Everything that touches the outside world routes through an entrypoint hosted by
 | `eventmesh` | A Solace event mesh. The entrypoint publishes and subscribes on operator-defined topics. |
 | `slack` | Slack Events API. |
 | `teams` | Microsoft Teams bot framework. |
-| `email` | IMAP inbound, SMTP outbound. |
 | `mcp` | An MCP server surface so external MCP clients can call agents as tools. |
 
 Across types, the Entrypoint Executor owns:
@@ -37,7 +38,7 @@ Across types, the Entrypoint Executor owns:
 - Authentication and authorization at the network edge (OpenID Connect (OIDC) user login on `httpsse`; API keys, role-based access control (RBAC), the per-tool authorization filter, the session cookie).
 - The session: persisted conversation history, artifact attachments, message dedup.
 - Agent and entrypoint discovery. The Entrypoint Executor listens for the agent cards each Agent-Workflow Executor process publishes and exposes them to clients.
-- The translation layer between the transport-specific shape (an HTTP request, a Slack event, an inbound email) and the Agent-to-Agent (A2A) protocol on the event broker.
+- The translation layer between the transport-specific shape (an HTTP request, a Slack event, a Teams message) and the Agent-to-Agent (A2A) protocol on the event broker.
 
 The Entrypoint Executor has no LLM loop and no tool dispatch. It hands user input to an agent over the event broker and forwards the response stream back to its client.
 
@@ -70,7 +71,7 @@ In a Kubernetes deployment, this split holds at the container level too: the Sec
 
 ```mermaid
 flowchart TB
-  user[Browser / Slack / Teams / email client]
+  user[Browser / Slack / Teams client]
   epe["Entrypoint Executor<br/>(hosts entrypoints: sessions, auth, discovery)"]
   broker[(Event Broker)]
   awe["Agent-Workflow Executor<br/>(agent loop, workflows, built-in tools)"]

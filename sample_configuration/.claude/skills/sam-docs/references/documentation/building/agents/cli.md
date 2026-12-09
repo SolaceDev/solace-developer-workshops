@@ -1,12 +1,15 @@
 ---
+published: true
 title: Creating Agents with the CLI
 description: Define an agent as declarative-config YAML and apply it into Agent Mesh with sam config.
 sidebar_position: 2
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Creating Agents with the CLI
 
-To create and manage agents from the Agent Mesh UI, and to understand what an agent is and how it runs, see [Creating Agents](./index.md). This page covers authoring an agent as version-controllable YAML, called *declarative config*: the YAML specific to the `agent` kind. For the `sam config plan`, `apply`, and `pull` workflow that applies to every kind, see [Managing Configuration as Code (Early Access)](../declarative-config/index.md).
+To create and manage agents from the Solace Agent Mesh UI, and to understand what an agent is and how it runs, see [Creating Agents](./index.md). This page covers authoring an agent as version-controllable YAML, called *declarative config*: the YAML specific to the `agent` kind. For the `sam config plan`, `apply`, and `pull` workflow that applies to every kind, see [Managing Configuration as Code](../declarative-config/index.md).
 
 The example on this page is the same `release-notes-assistant` agent that the Agent Mesh UI page builds, so you can compare the two paths directly.
 
@@ -57,19 +60,18 @@ spec:
     - id: release_notes
       name: Release Notes
       description: Group a list of merged changes into a Markdown release-notes summary.
-  deploy: true
 ```
 
 The top-level `name` and `description` identify the agent; `description` is required and must be 10 to 1,000 characters. The fields under `spec` map to the sections of the Agent Mesh UI editor:
 
 | Field | Description |
 |---|---|
-| `systemPrompt` | The instructions that define the agent's role and behavior. Required, and between 100 and 10,000 characters; the preceding example clears the minimum. |
+| `systemPrompt` | The instructions that define the agent's role and behavior. Required. The prompt can contain up to 32,000 characters. |
 | `modelProvider` | The model alias the agent uses for its reasoning, such as `general`. This is the **Model** picker in the Agent Mesh UI. |
 | `toolsets` | The toolset IDs the agent can call. `builtin_time_tools` is the **Time Tools** toolset. For the other built-in toolsets, see [Creating Toolsets](../toolsets.md). |
 | `inputModes`, `outputModes` | The communication modes the agent accepts and produces, such as `text`. |
 | `skills` | The agent card capability entries other agents and entrypoints read to decide when to delegate to this agent. Each entry needs a `name` and a `description`, plus an optional `id` for stable routing. |
-| `deploy` | When `true`, apply creates the agent and brings it online. Set it to `false` to save the agent without starting it, the equivalent of the Agent Mesh UI's **Create** action. |
+| `deploy` | This field has no effect. The `sam config apply` command accepts it only so that older files still apply, and deploys every agent that it creates or updates. To save the agent without starting it, run `sam config apply --no-deploy`, which skips deployment for every resource in the manifest. For a new agent, this command matches the Agent Mesh UI's **Create** action. |
 
 To discover every field the `agent` kind accepts, run `sam config schema show agent`. To print a templated starting file, run `sam config schema example agent`.
 
@@ -105,7 +107,7 @@ Deployments:
   * release-notes-assistant  deploy (deploy) completed
 ```
 
-To confirm the running state, export the agent back into YAML with `sam config pull -o ./pulled --url http://127.0.0.1:8800 --only agent`, or open the Agent Mesh UI and find `release-notes-assistant` under the **Deployed** tab on the **Agent Management** page. For information about the plan and apply diff behavior, the display-only delete entries, and the `--prune` flag, see [Managing Configuration as Code (Early Access)](../declarative-config/index.md).
+To confirm the running state, export the agent back into YAML with `sam config pull -o ./pulled --url http://127.0.0.1:8800 --only agent`, or open the Agent Mesh UI and find `release-notes-assistant` under the **Deployed** tab on the **Agents** page (**Builder** > **Agents**). For information about the plan and apply diff behavior, the display-only delete entries, and the `--prune` flag, see [Managing Configuration as Code](../declarative-config/index.md).
 
 ## What Next?
 

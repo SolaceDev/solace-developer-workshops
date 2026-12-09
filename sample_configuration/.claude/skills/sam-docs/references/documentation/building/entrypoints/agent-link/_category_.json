@@ -1,0 +1,8 @@
+{
+  "label": "Agent Link Entrypoints (Early Access)",
+  "position": 70,
+  "link": {
+    "type": "doc",
+    "id": "documentation/building/entrypoints/agent-link/index"
+  }
+}

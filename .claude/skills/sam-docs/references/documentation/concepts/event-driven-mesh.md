@@ -3,13 +3,15 @@ published: true
 title: The Event-Driven Mesh
 description: How Agent Mesh uses an event broker as its communication fabric — the A2A topic hierarchy, namespace-based isolation, durable queues for scaling and crash safety, and the in-memory event broker behind the Desktop app.
 sidebar_position: 580
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # The Event-Driven Mesh
 
 [How Agent Mesh Manages Workloads](./managing-workloads.md) names the three workload classes — the Entrypoint Executor, the Agent-Workflow Executor, and the Secure Tool Runtime. [Agent-to-Agent Protocol](./a2a-protocol.md) is the wire format they speak. This page is the third panel: the event broker fabric itself — the topic tree those messages travel on, the queue and subscription patterns underneath it, and what the in-memory event broker behind the Desktop app does and does not substitute for in production.
 
-Every cross-process message in an Agent Mesh deployment travels on the event broker. The Entrypoint Executor never calls the Agent-Workflow Executor over HTTP; the Agent-Workflow Executor never calls the Secure Tool Runtime over HTTP; peer agents never call each other over HTTP. They all publish to and subscribe to topics on the event broker, and the event broker decides who hears what.
+Every cross-process message in a Solace Agent Mesh deployment travels on the event broker. The Entrypoint Executor never calls the Agent-Workflow Executor over HTTP; the Agent-Workflow Executor never calls the Secure Tool Runtime over HTTP; peer agents never call each other over HTTP. They all publish to and subscribe to topics on the event broker, and the event broker decides who hears what.
 
 ## Why an Event Broker
 
@@ -80,7 +82,7 @@ Multiple replicas of the same component all bind to the queue by the same name; 
 
 Two examples carry the competing-consumer pattern:
 
-- `<namespace>/q/a2a/<agentName>` — all requests to an agent. Multiple Agent-Workflow Executor replicas of the same agent share the queue and round-robin its messages.
+- `<namespace>/q/a2a/<agentName>` — all requests to an agent. Multiple Agent-Workflow Executor replicas of the same agent share the queue and round-robin its messages. For a link agent, which runs outside Agent Mesh and connects through an Agent Link Entrypoint, that entrypoint consumes the queue in the agent's place, on the one Entrypoint Executor replica that serves link agents.
 - `<namespace>/q/str/<workerID>` — remote-tool invocations for one worker role. Secure Tool Runtime replicas with the same `workerID` share a queue; a different `workerID` gets its own, which is how skill-bundled tool isolation works.
 
 The full set of durable queues an operator can observe on the event broker — including the per-entrypoint event queues and their spool caps — is in [The Queues You Will See on the Event Broker](../administering/event-driven-mesh.md#the-queues-you-will-see-on-the-event-broker).

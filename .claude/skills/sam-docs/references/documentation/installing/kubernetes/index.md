@@ -3,11 +3,13 @@ published: true
 title: Deploying with Kubernetes
 description: Deploy Agent Mesh on Kubernetes using the Helm chart — quick start evaluation, production deployment, and air-gapped environments.
 sidebar_position: 0
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # Deploying with Kubernetes
 
-Agent Mesh is deployed on Kubernetes using a Helm chart. Three deployment paths are available depending on your use case.
+Solace Agent Mesh is deployed on Kubernetes using a Helm chart. Three deployment paths are available depending on your use case.
 
 | Path | Use case | External dependencies |
 |---|---|---|

@@ -1,12 +1,15 @@
 ---
+published: true
 title: Kubernetes Quick Start
 description: Deploy Agent Mesh on Kubernetes in minutes using the Helm chart with an embedded event broker, bundled PostgreSQL, and bundled storage. Evaluation and proof of concept use only.
 sidebar_position: 351
+type: tutorial
+tags: [product:agent-mesh]
 ---
 
 # Kubernetes Quick Start
 
-This guide walks you through a minimal Kubernetes deployment of Agent Mesh using the Helm chart. For the prerequisites common to every install path, see [Before You Begin](../before-you-begin.md).
+This guide walks you through a minimal Kubernetes deployment of Solace Agent Mesh using the Helm chart. For the prerequisites common to every install path, see [Before You Begin](../before-you-begin.md).
 
 :::warning Evaluation and Proof of Concept Only
 The quick start deploys an embedded event broker and bundled PostgreSQL and object storage. These components are for evaluation only. They do not provide high availability or backup and restore, and they are not sized for production traffic. For a production-grade deployment, see [Installing Kubernetes for Production](./production.md).
@@ -20,7 +23,8 @@ Before you begin, make sure you have the following:
 - A node with at least 6 vCPU and 16 GiB of allocatable memory. The embedded event broker and datastore require both the specified minimum vCPU and memory to operate correctly. For sizing guidance, see [Compute Resources](./compute-resources.md).
 - `kubectl` installed and configured to talk to your cluster.
 - The Helm command-line interface (CLI) version 3.0 or later.
-- The Agent Mesh Helm chart archive (`solace-agent-mesh-<version>.tar.gz`) and the image pull credentials file (`sam-pull-credentials.json`). Solace provides both. For how to download the chart, see [Obtain the Delivery Package](../before-you-begin.md#obtain-the-delivery-package). The credentials file is provided separately.
+- The Agent Mesh Helm chart archive (`solace-agent-mesh-<version>.tar.gz`). For how to download it, see [Obtain the Delivery Package](../before-you-begin.md#obtain-the-delivery-package).
+- The image pull credentials file (`sam-pull-credentials.json`), required for a connected install. Solace issues this to your organization as part of onboarding to Agent Mesh; if you do not have it, see [Image Pull Credentials](../before-you-begin.md#image-pull-credentials). For an air-gapped install, see [Installing in an Air-Gapped Environment](./airgap.md).
 - An API key for a supported large language model (LLM) provider. You enter this key on first login, so you do not need it at install time.
 
 The image pull credentials file must be in `dockerconfigjson` format:
@@ -115,10 +119,10 @@ To confirm Agent Mesh is healthy, run the following in a separate terminal while
 
 ```bash
 curl -s http://localhost:8080/health
-curl -s http://localhost:8080/api/v1/platform/health
+curl -s http://localhost:8080/api/v2/platform/health
 ```
 
-Both endpoints return a successful response when Agent Mesh is running correctly.
+Both endpoints return a successful response when Agent Mesh is running correctly. If `/health` succeeds but the platform endpoint returns `404 Not Found`, your release does not serve `/api/v2/platform/`. Upgrade Agent Mesh, or check `/api/v1/platform/health` instead.
 
 ## Next Steps
 

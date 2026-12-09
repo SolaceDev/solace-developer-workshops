@@ -3,11 +3,13 @@ published: true
 title: Artifacts
 description: "Versioned blob storage every tool and agent in Agent Mesh shares: what an artifact is, the five backends, scoping rules, versioning, and how artifacts reach the LLM context."
 sidebar_position: 590
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # Artifacts
 
-Artifacts are one of the two persistence subsystems Agent Mesh exposes to a conversation. This page is that subsystem at concept level: what an artifact is, where the bytes live, how they get versioned, and how they reach the LLM.
+Artifacts are one of the two persistence subsystems Solace Agent Mesh exposes to a conversation. This page is that subsystem at concept level: what an artifact is, where the bytes live, how they get versioned, and how they reach the LLM.
 
 ## What an Artifact Is
 
@@ -60,15 +62,18 @@ The companion `.metadata.json` artifact (one per data artifact, versioned in loc
 
 ## How Artifacts Reach the LLM Context
 
-An artifact is **not** what the LLM sees in its context window by default. The agent's `artifact_handling_mode` setting determines what the LLM sees. It has three values:
+An artifact is **not** what the LLM sees in its context window by default. The type and size of a tool's output determine what the LLM sees:
 
-- **`ignore`.** Tool-produced artifacts are saved to the store but their content is not surfaced in the conversation history. The agent can still load them on demand through `load_artifact`. This mode is the default for most agent configurations and the right choice when artifacts are large, numerous, or the agent decides on its own when to read them.
-- **`reference`.** The tool result includes a short typed reference describing the artifact (name, size, MIME, version, schema summary). The bytes do not flow through the LLM. The agent decides whether the next turn requires the bytes and calls `load_artifact` if so. Recommended for file-processing agents.
-- **`embed`.** The artifact's bytes are inlined into the conversation history as a typed content part. Only use this when the artifact is small enough that paying the token cost on every turn is acceptable.
+- Small text output stays in the conversation, and Agent Mesh also saves a copy as an artifact.
+- Larger text output and all binary output are saved as artifacts only. The model receives a short reference with the artifact's name, version, size, MIME type, and description, plus a preview for text, and calls `load_artifact` when the task requires the bytes.
 
-A second knob governs the late-stage path, where the agent's own response text references an artifact via the embed-resolver grammar. For example, `«artifact_content:report.md»` inside a streamed response. The entrypoint resolves these embed expressions on the way out, pulling artifact bytes into the streamed reply. To bound the cost of late-stage embeds, the entrypoint enforces a per-artifact size cap via `gateway_artifact_content_limit_bytes` (default `10000000`, or 10 MB). The entrypoint replaces anything larger than the cap with a typed reference rather than inlining it; the artifact itself is untouched.
+For the thresholds and the settings that control them, see [Smart Context Management](./smart-context-management.md).
 
-The takeaway: artifacts are the long-lived shared store; the context window is the short-lived working slice. The agent and the entrypoint together decide what to project from one into the other, and the two `artifact_handling_mode` and `gateway_artifact_content_limit_bytes` settings are how operators tune that projection.
+Agent configurations from earlier releases can set `artifact_handling_mode`. Agent Mesh accepts this setting but does not use it.
+
+A separate setting, `gateway_artifact_content_limit_bytes`, governs the late-stage path, where the agent's own response text references an artifact through the embed-resolver grammar. For example, `«artifact_content:report.md»` inside a streamed response. The entrypoint resolves these embed expressions on the way out, pulling artifact bytes into the streamed reply. To bound the cost of late-stage embeds, the entrypoint enforces this per-artifact size cap (default `10000000`, or 10 MB). The entrypoint replaces an artifact larger than the cap with the notice `[Truncated: artifact size limit reached]` rather than inlining it; the artifact itself is untouched.
+
+The takeaway: artifacts are the long-lived shared store; the context window is the short-lived working slice. The agent and the entrypoint together decide what to project from one into the other. The agent's size thresholds and the entrypoint's `gateway_artifact_content_limit_bytes` setting are how operators tune that projection.
 
 ## Lifecycle
 
@@ -102,6 +107,7 @@ The solid arrows are the small messages: signals, status events, SSE notificatio
 
 You now have the concept layer of artifact storage. The next decisions are practical:
 
-- [Creating Agents](../building/agents/index.md) covers the `artifact_service` block, `artifact_scope`, and `artifact_handling_mode` on each agent.
+- [Creating Agents](../building/agents/index.md) covers how to create and configure an agent.
 - [Configuring Agent Mesh](../installing/configure.md) covers the per-backend YAML schema, including the cloud-credential blocks for `s3`, `gcs`, and `azure`.
 - [Managing Backups and Data Retention](../administering/backups-and-data-retention.md) covers storage growth, bucket lifecycle policies, and the retention story you bring to a production deployment.
+- [Smart Context Management](./smart-context-management.md) covers how large tool results, uploaded files, and data-tool output become artifacts instead of conversation text, and the thresholds that control it.

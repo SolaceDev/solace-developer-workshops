@@ -1,15 +1,13 @@
 ---
 published: true
 title: Secrets and Variables
-description: Keep credentials out of your repo with ${VAR} substitution, Vault references, and !include, and understand how pull rewrites secrets into placeholders.
+description: Keep credentials out of your repo with ${VAR} substitution and Vault references, share manifest blocks with !include, and understand how pull rewrites secrets into placeholders.
 sidebar_position: 6
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # Secrets and Variables
-
-:::warning
-This feature is in the Early Access stage and under active development. Configuration schemas and behavior are subject to change. We recommend that you do not use this feature in production environments.
-:::
 
 Declarative-config files are meant to be committed, so a literal secret in one is a secret in your Git history. This page covers variable substitution, where values come from, Vault references, and how `pull` keeps exported secrets safe. For the manifest `variables` block these features draw on, see [The Manifest](./the-manifest.md).
 
@@ -39,9 +37,10 @@ You never put the value in the committed file. Provide it through one of these, 
 
 - The manifest's `variables` block, for non-secret values such as hostnames that vary per environment.
 - The process environment.
-- A `.env` file, auto-loaded from the nearest ancestor directory. It never overrides a variable already set in the environment.
-- `.env` files under your Agent Mesh home `secrets/` directory, for credentials you keep out of any repo.
+- A `.env` file, auto-loaded from the nearest ancestor directory (add more with `--env-file`, opt out with `--no-dotenv`). It never overrides a variable already set in the environment.
+- `.env` files under your Solace Agent Mesh home `secrets/` directory, for credentials you keep out of any repo.
 - A Vault server, referenced inline (covered in the following section).
+- A cloud secret store, read by a pipeline step before `sam config apply` runs and exported as an environment variable. For the AWS Secrets Manager, Google Cloud Secret Manager, and Azure Key Vault patterns, see [Loading Secrets Using a Cloud Secret Store](./secrets-from-cloud-stores.md).
 
 Files you pass with `--env-file` load after the `.env` file and override both it and the process environment. To skip the automatic `.env` load, pass `--no-dotenv`.
 
@@ -110,22 +109,35 @@ This matters in a split deployment, where the agent process may hold credentials
 
 If a reference cannot be resolved — an unset variable, no Vault configured, an unreachable server, a missing field, or an empty one — that one tool entry is skipped and the skill's other tools still load. The agent process logs `skipping skill tool entry: unresolved vault references` (or `: unset environment variables`) at WARN, naming the reference and the reason. Nothing surfaces to the end user: the tool is absent from the model's tool list, and the model reports that it cannot do the thing.
 
-Tool registration runs only on a skill's *first* load, so a skipped entry is not re-attempted while any session still holds that skill. After fixing the reference, restart the agent process — that is the reliable remedy. Unloading the skill in every session that holds it also works, but a session that ends without an explicit `unload_skill` keeps its reference.
+Tool registration runs only on a skill's *first* load, so a skipped entry is not re-attempted while any session still holds that skill. After fixing the reference, restart the agent process — that is the reliable remedy.
+
+### Credentials in a Stored Skill
+
+Because `sam config apply` resolves references before upload, the Platform service stores the real values. The Platform service returns a skill's `SKILL.md` in the Agent Mesh UI, in a bundle download, and to `sam config pull`. In each case, it replaces every value in the `tools:` block that it recognizes as a credential with `<REDACTED>`. The Platform service recognizes these values as credentials:
+
+- Values under a key or command-line flag that names a credential, such as `api_key`, `token`, or `password`.
+- Values in `auth`, `headers`, and `environment_variables`, except known non-secret settings such as `Content-Type` or `LOG_LEVEL`.
+- Values shaped like a credential, such as a `Bearer` token, a JSON Web Token (JWT), a private key, or a URL that embeds a password or token.
+
+The Platform service returns any other value unchanged. Because it recognizes credentials by name and shape, put each credential in `auth`, `headers`, or `environment_variables`, or under a key that names it, and check the skill in the Agent Mesh UI after you apply it.
+
+If you upload a `SKILL.md` that still contains `<REDACTED>`, the Platform service keeps the stored value only when the rest of that tool entry is unchanged and every secret in the entry is still `<REDACTED>`. Otherwise, it rejects the upload. To change a tool entry, supply all of its secrets as values or references.
 
 ## Sharing Large Blocks Across Files
 
-To keep a large scalar such as a system prompt out of the resource file, and to share it across files, tag the field with `!include` and point at a file:
+In a declarative configuration directory, the `sam config` command expands `!include` only in the manifest. It replaces a line that holds only `!include path/to/file`, indented under the key it fills, with that file's content, resolving the path relative to the manifest. The following example shows a `variables` block shared across per-environment manifests:
 
 ```yaml
-# agents/support.yaml
-kind: agent
-name: support
-description: Front-line support assistant.
-spec:
-  systemPrompt: !include prompts/support-prompt.md
+# manifest.yaml
+kind: manifest
+name: production
+variables:
+  !include shared-variables.yaml
 ```
 
-`sam config` reads the referenced file and substitutes its contents in place. The included file can itself contain `${VAR}` references, which resolve the same way.
+:::warning
+In a resource file, `!include` is not expanded, and `sam config plan` and `sam config apply` fail on it with an error that names the file and the line. For example, `systemPrompt: !include prompts/support-prompt.md` is rejected rather than setting the system prompt to the literal text `prompts/support-prompt.md`. To share a long value, put the content inline in the resource file or reference it with `${VAR}`.
+:::
 
 ## Comparing Secrets at Plan Time
 
@@ -136,10 +148,17 @@ The Platform service never returns a stored secret, so `sam config plan` cannot 
 | Agent (toolset and skill configuration values) | `agent_builder:*:update` |
 | Connector | `connector:*:update` |
 | Entrypoint | `entrypoint:*:update` |
+| Link agent (token digest, wake client secret, and wake header values) | `agent_builder:*:update` |
 | Model | `model_config:*:update` |
 | Toolset | `toolset:*:update` |
 
-If the comparison fails, the plan fails. For a token without the scope, the error names the resource, the field, and the missing scope. Leave a secret key out of the resource file to keep the stored value without a comparison. For more information about scopes, see [Common Scopes](../../reference/rbac-reference.md#common-scopes).
+If the comparison fails, the plan fails. For a token without the scope, the error names the resource, the field, and the missing scope. For more information about scopes, see [Common Scopes](../../reference/rbac-reference.md#common-scopes).
+
+Leave a secret key out of the resource file to keep the stored value without a comparison. A link agent's secrets follow different rules:
+
+- Leaving a `wake.headers` entry out of the file removes the header.
+- Leaving `wake.clientSecret` out keeps the stored secret only while `wake.url` and `wake.tokenUrl` stay unchanged. If either address changes, `apply` fails until the file sets `clientSecret`.
+- A file must set `tokenSha256` to create a link agent. For an existing link agent, leave it out to keep the stored token. For more information, see [The Token Digest](../entrypoints/agent-link/cli.md#the-token-digest).
 
 ## Secrets on Export
 
@@ -154,6 +173,8 @@ Set these variables before re-applying:
 
 Export those variables before you re-apply, and the pulled repo is safe to commit. This is what makes a `pull` then `apply` round-trip work without ever putting a secret on disk. For the pull workflow, see [Exporting and Migrating](./exporting-and-migrating.md).
 
+Pull handles a skill's `SKILL.md` the same way. It writes each `<REDACTED>` value in the skill's `tools:` block as a `${SKILL_<SKILL>_<TOOL>_<FIELD>}` placeholder and lists it with the other placeholder variables. Pull writes any value that the Platform service did not recognize as a credential unchanged. For more information about which values the Platform service redacts, see [Credentials in a Stored Skill](#credentials-in-a-stored-skill).
+
 :::warning
 Never commit a literal secret, and never use a plausible-looking fake in place of one. Reference every credential with `${VAR}` or a `vault://` reference, and provide the value through the environment, a `.env` file, the secrets directory, or Vault.
 :::
@@ -163,3 +184,4 @@ Never commit a literal secret, and never use a plausible-looking fake in place o
 - [The Manifest](./the-manifest.md) covers the `variables` block that substitution consults first.
 - [Exporting and Migrating](./exporting-and-migrating.md) covers the `${KIND_NAME_FIELD}` placeholders that pull produces.
 - [Targets and Authentication](./targets-and-authentication.md) covers `.env` loading and the `SAM_PLATFORM_TOKEN` credential.
+- [Loading Secrets Using a Cloud Secret Store](./secrets-from-cloud-stores.md) covers supplying `${VAR}` values from AWS Secrets Manager, Google Cloud Secret Manager, or Azure Key Vault to `sam config apply` in a pipeline.

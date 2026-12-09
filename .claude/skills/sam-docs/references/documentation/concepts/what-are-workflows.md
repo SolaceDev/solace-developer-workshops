@@ -3,6 +3,8 @@ published: true
 title: What Are Workflows? (Early Access)
 description: "An introduction to workflows in Agent Mesh: what they are, when to use them instead of agents, and how they fit into the system."
 sidebar_position: 540
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # What Are Workflows? (Early Access)
@@ -13,7 +15,7 @@ This feature is in the Early Access stage and under active development. Configur
 
 A *workflow* is a deterministic, multi-step recipe. Where an agent lets a language model decide each next step, a workflow lays the steps out in advance: this node runs first, then those two run in parallel, then that branch runs only when the previous result matches a condition. Same input, same path, every time.
 
-Workflows are for when the choreography is what matters and you want it to be repeatable. A workflow is still made of the same building blocks as the rest of Agent Mesh. Its steps invoke agents, call tools, or delegate to other workflows.
+Workflows are for when the choreography is what matters and you want it to be repeatable. A workflow is still made of the same building blocks as the rest of Solace Agent Mesh. Its steps invoke agents, call tools, or delegate to other workflows.
 
 ## Workflow or Agent?
 
@@ -36,6 +38,7 @@ A workflow is a directed acyclic graph (DAG) of typed nodes. The runtime execute
 | `map` | Fans a template node out across a list of items, optionally in parallel. |
 | `loop` | Runs a node repeatedly until a condition becomes false. |
 | `workflow` | Nests another workflow as a step. |
+| `decision` (Early Access) | Asks a decision model typed questions about its input in one call and routes on the answer, escalating an uncertain answer to another node. Agent Mesh sends the node's input to the decision model's provider (TypeSafe, OpenAI, or Google). For more information, see [Routing with Decision Nodes (Early Access)](../building/workflows/decision-nodes.md). |
 
 Nodes declare their inputs as templates that reference the workflow's own input or earlier nodes' outputs. Dependencies determine order; anything not on the dependency chain runs in parallel.
 
@@ -47,6 +50,6 @@ After you deploy it, the workflow becomes addressable on the A2A protocol just l
 
 ## What Next?
 
-- [Creating Workflows (Early Access)](../building/workflows/index.md) walks the authoring flow: node types, template expressions, timeouts, retry, and exit handlers.
+- [Creating Workflows with the CLI (Early Access)](../building/workflows/cli.md) describes the authoring flow: node types and their fields, `{{...}}` template expressions, and tool nodes that call tools directly.
 - [What Is an Agent?](./what-is-an-agent.md) covers the other side of the deterministic-versus-conversational choice.
 - [Architecture Overview](./architecture.md) puts workflows in the context of the wider runtime.

@@ -1,17 +1,20 @@
 ---
+published: true
 title: Amazon Bedrock Connectors via the CLI
 description: Configure an Amazon Bedrock Knowledge Base connector as declarative YAML and apply it with the Agent Mesh CLI, so agents can retrieve context from your knowledge base for Retrieval-Augmented Generation.
 sidebar_position: 2
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Amazon Bedrock Connectors via the CLI
 
-An Amazon Bedrock Knowledge Base connector lets agents retrieve context from enterprise documentation stored in Amazon Bedrock Knowledge Bases, grounding responses in that content for Retrieval-Augmented Generation (RAG). You define the connector as a declarative config resource and apply it with the Agent Mesh CLI, instead of using the Agent Mesh UI. To configure the same connector in the UI, and to read about the required IAM permissions and authentication options in depth, see [Amazon Bedrock Connectors](./index.md).
+An Amazon Bedrock Knowledge Base connector lets agents retrieve context from enterprise documentation stored in Amazon Bedrock Knowledge Bases, grounding responses in that content for Retrieval-Augmented Generation (RAG). You define the connector as a declarative config resource and apply it with the Solace Agent Mesh CLI, instead of using the Agent Mesh UI. To configure the same connector in the UI, and to read about the required IAM permissions and authentication options in depth, see [Amazon Bedrock Connectors](./index.md).
 
 The following sections describe the YAML shape and the `sam config` command workflow.
 
 :::note
-Amazon Bedrock Knowledge Base connectors require outbound HTTPS access from your Agent Mesh deployment to `bedrock-agent-runtime.{region}.amazonaws.com`.
+Amazon Bedrock Knowledge Base connectors require outbound HTTPS access from your Agent Mesh deployment to `bedrock-agent.{region}.amazonaws.com` and `bedrock-agent-runtime.{region}.amazonaws.com`.
 :::
 
 ## Prerequisites
@@ -21,9 +24,11 @@ Before you author an Amazon Bedrock Knowledge Base connector, ensure you have th
 - An existing Amazon Bedrock knowledge base with documents indexed and ready for retrieval
 - The Knowledge Base ID, the alphanumeric identifier shown on the knowledge base details page in the Amazon Bedrock console, such as `CIQYSFEKU3`
 - The AWS region where the knowledge base is deployed, such as `eu-west-1`. Agent Mesh uses `us-east-1` if you omit it
-- AWS credentials with the `bedrock:Retrieve` permission on the knowledge base
+- AWS credentials with the `bedrock:GetKnowledgeBase` and `bedrock:Retrieve` permissions on the knowledge base
 - A static access key, or an IAM role to assume when Agent Mesh runs on AWS infrastructure
 - The `sam` CLI installed and a declarative config directory with a `manifest.yaml`. For more information, see [Platform Service](../../../concepts/platform-service.md)
+
+Agent Mesh calls `GetKnowledgeBase` when `sam config apply` creates the connector or changes its settings, and again when an agent loads the connector's tool. Without the `bedrock:GetKnowledgeBase` permission, `sam config apply` fails for the connector, and Agent Mesh reports the tool as unavailable to any agent that loads it.
 
 ## Creating the Connector
 
@@ -159,7 +164,7 @@ For the full command reference, see [Platform Service](../../../concepts/platfor
 
 ## Security Considerations
 
-Amazon Bedrock Knowledge Base connectors use a shared credential model: any user whose request reaches the agent can retrieve from the knowledge base with the connector's credentials. Grant only the `bedrock:Retrieve` action on the specific knowledge base ARN, and create dedicated credentials per knowledge base when different agents need different document sets. For more information, see [Configuring Connectors](../index.md).
+Amazon Bedrock Knowledge Base connectors use a shared credential model: any user whose request reaches the agent can retrieve from the knowledge base with the connector's credentials. Grant only the `bedrock:GetKnowledgeBase` and `bedrock:Retrieve` actions on the specific knowledge base ARN, and create dedicated credentials per knowledge base when different agents need different document sets. For more information, see [Configuring Connectors](../index.md).
 
 ## Troubleshooting
 
@@ -176,7 +181,7 @@ Check the following:
 
 Check the following:
 
-- The credentials have the `bedrock:Retrieve` permission for the knowledge base
+- The credentials have the `bedrock:GetKnowledgeBase` and `bedrock:Retrieve` permissions for the knowledge base
 - For `auth_type: access_key`, the access key ID and secret access key are current, correct, and not expired
 - For `auth_type: iam`, Agent Mesh runs on AWS infrastructure and the `aws_account_id` and `role_name` are correct
 - For `auth_type: iam`, the `external_id` matches the IAM role's trust policy for cross-account access
@@ -193,8 +198,8 @@ Check the following:
 
 Check the following:
 
-- Firewalls allow outbound HTTPS traffic to `bedrock-agent-runtime.{region}.amazonaws.com`
-- Security groups allow egress to the Amazon Bedrock endpoint
+- Firewalls allow outbound HTTPS traffic to `bedrock-agent.{region}.amazonaws.com` and `bedrock-agent-runtime.{region}.amazonaws.com`
+- Security groups allow egress to the Amazon Bedrock endpoints
 - DNS resolution works for AWS endpoints from the Agent Mesh deployment
 
 ## What Next?

@@ -1,0 +1,8 @@
+{
+  "label": "Try Agent Mesh",
+  "position": 115,
+  "link": {
+    "type": "doc",
+    "id": "documentation/getting-started/tutorial/index"
+  }
+}

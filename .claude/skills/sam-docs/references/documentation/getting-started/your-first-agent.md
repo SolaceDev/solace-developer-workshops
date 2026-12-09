@@ -3,11 +3,13 @@ published: true
 title: Create Your First Agent
 description: Create, deploy, and chat with your own agent in the Agent Mesh UI, with no code and no YAML.
 sidebar_position: 150
+type: tutorial
+tags: [product:agent-mesh]
 ---
 
 # Create Your First Agent
 
-Agent Mesh ships with built-in agents, but you typically add your own. This walkthrough creates an agent from the Agent Mesh UI, deploys it into a running Agent Mesh deployment, and chats with it, without writing any code or YAML.
+Solace Agent Mesh ships with built-in agents, but you typically add your own. This walkthrough creates an agent from the Agent Mesh UI, deploys it into a running Agent Mesh deployment, and chats with it, without writing any code or YAML.
 
 You describe an agent through the UI and the runtime brings it online. To learn when a task calls for a custom-coded tool instead, see [Extending Agent Mesh: Configuration or Code](../concepts/configured-vs-built.md).
 
@@ -26,7 +28,7 @@ To confirm everything is working, start a new chat, make sure **Orchestrator** i
 
 You create an agent of your own from the Agent Mesh UI. Agent Mesh stores it, deploys it, and makes it available to chat with. There is no YAML and no restart.
 
-1. In the left navigation sidebar, expand **Builder** and select **Agent Management**. This page lists every agent in Agent Mesh and splits them across the **Deployed** and **Undeployed** tabs; the built-in agents (including the Orchestrator) appear under **Deployed**.
+1. In the left navigation sidebar, expand **Builder** and select **Agents**. This page lists every agent in Agent Mesh and splits them across the **Deployed** and **Undeployed** tabs; the built-in agents (including the Orchestrator) appear under **Deployed**.
 
 2. Select **Add Agent**, then **Create New Agent**.
 
@@ -51,7 +53,7 @@ You create an agent of your own from the Agent Mesh UI. Agent Mesh stores it, de
 
    To save the agent without starting it yet, select **Create** instead. It lands under **Undeployed**, ready to deploy later.
 
-6. Start a new chat, select **haiku-bot** in the **Agent** picker, and ask it for a haiku. (You can also select **Chat With Agent** directly from the agent's row in Agent Management.)
+6. Start a new chat, select **haiku-bot** in the **Agent** picker, and ask it for a haiku. You can also start the chat from the **Agents** page (**Builder** > **Agents**): select **More** on the agent's row, then select **Chat with Agent**.
 
 Your new agent persists to the Agent Mesh database, so it's still there the next time you open the UI.
 

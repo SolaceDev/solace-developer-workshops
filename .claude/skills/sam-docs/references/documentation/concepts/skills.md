@@ -3,6 +3,8 @@ published: true
 title: Skills
 description: How skills package reusable instructions and tools as agentskills.io-style bundles, the progressive-disclosure model, the discovery lifecycle, and how skills relate to the Secure Tool Runtime and toolsets.
 sidebar_position: 11
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # Skills
@@ -12,7 +14,7 @@ A skill is a bundle of instructions, reference material, and optional tools that
 Skills exist to keep an agent small at the prompt level while still reaching a large library of capabilities. Rather than packing every reference document and behavioral rule into one system prompt, you move that material into named bundles the agent pulls in only when a task calls for it. This page explains the concept, the progressive-disclosure model, and the lifecycle of a skill managed through the Platform service. For the hands-on authoring and management flow, see [Creating Skills](../building/skills.md).
 
 :::note Authoring Skills for Your AI Coding Assistant
-The `sam` CLI also installs *authoring skills* that guide an AI coding assistant while you author for Agent Mesh. They are a separate set that an agent never loads at runtime. See [Building with an AI Coding Assistant (Early Access)](../building/ai-coding-assistant.md).
+The `sam` CLI also installs *authoring skills* that guide an AI coding assistant while you author for Solace Agent Mesh. They are a separate set that an agent never loads at runtime. See [Building with an AI Coding Assistant (Early Access)](../building/ai-coding-assistant.md).
 :::
 
 ## Progressive Disclosure
@@ -25,7 +27,7 @@ The runtime loads skills in three tiers so an agent's context window stays flat 
 | Instructions | When the agent calls `load_skill` | The full `SKILL.md` body, injected into the prompt. Bundled tools become callable. |
 | Resources | On demand, while a skill is loaded | Individual `references/` and `assets/` files, read only when the instructions call for them. |
 
-The agent decides when to load a skill. At startup, the agent knows only each skill's name and description (the trigger text). During a conversation the large language model (LLM) calls the `load_skill` tool when a skill matches the task, which pulls the full instructions into context and registers the skill's bundled tools. The `unload_skill` tool reverses both. While a skill is loaded the agent can walk its resource files with `list_skill_resources`, `read_skill_resource`, and `grep_skill_resources`. These resource tools stay hidden from the LLM until at least one loaded skill actually has resources.
+The agent decides when to load a skill. At startup, the agent knows only each skill's name and description (the trigger text). During a conversation the large language model (LLM) calls the `load_skill` tool when a skill matches the task, which pulls the full instructions into context and registers the skill's bundled tools. The `unload_skill` tool tells the LLM to disregard those instructions and hides the skill's bundled tools from the session. While a skill is loaded the agent can browse and read its resource files with `list_skill_resources`, `read_skill_resource`, and `grep_skill_resources`. These resource tools stay hidden from the LLM unless at least one of the agent's skills has resource files.
 
 An agent with 20 available skills only pays the prompt-size cost of the ones it loads for a given task. Loaded skills persist across the tasks of a session, so the LLM does not re-load them on every turn.
 
@@ -51,7 +53,7 @@ compliance-check/
   tools/            # optional: bundled remote tools (manifest.yaml + executables)
 ```
 
-The `SKILL.md` frontmatter carries the metadata the agent uses to decide when to load the skill. The fields the runtime reads are `name`, `description`, `tags`, `examples`, `required_scopes`, `required_builtins`, and the tool-wiring fields `tools` and `toolsets`. Only `name` and `description` are needed. If `name` is omitted, it defaults to the directory name, and the runtime applies no strict length or naming validation. The Markdown body after the frontmatter is the instruction set the agent receives when it loads the skill.
+The `SKILL.md` frontmatter carries the metadata the agent uses to decide when to load the skill. The fields the runtime reads are `name`, `description`, `tags`, `examples`, `required_builtins`, and the tool-wiring fields `tools` and `toolsets`. Only `name` and `description` are needed. If `name` is omitted, it defaults to the directory name, and the runtime applies no strict length or naming validation. The Markdown body after the frontmatter is the instruction set the agent receives when it loads the skill.
 
 Bundled tools live under `tools/` with a `manifest.yaml`, in the same shape the Secure Tool Runtime uses for any remote tool. The Secure Tool Runtime namespaces bundled tools as `skillname__toolname` (double underscore, because LLM providers restrict tool names to `[a-zA-Z0-9_-]`) so two loaded skills cannot collide. Agent Mesh uses this `tools/` directory in place of the agentskills.io `scripts/` directory. Bundled tools get the Secure Tool Runtime's sandboxing, schema discovery, and timeout handling, which raw scripts do not. A skill that uses only `SKILL.md`, `references/`, and `assets/` is fully portable to other agentskills.io consumers. A skill with `tools/` is an Agent Mesh extension.
 
@@ -99,7 +101,7 @@ flowchart LR
 3. The agent subscribes to skill-init messages and accepts the ones whose names are in its configured skill list. The skill list is a strict allowlist.
 4. At runtime the LLM calls `load_skill`. The Secure Tool Runtime returns the full instructions and bundled-tool definitions, and the agent registers them.
 
-The agent never reads skill files itself. The Secure Tool Runtime owns the filesystem and serves content over the event broker. It rescans periodically (fingerprint-based change detection), so an edited skill is re-broadcast without an agent restart. An already-loaded skill is not hot-refreshed mid-conversation; the agent picks up changes on the next load or a new session.
+The agent never reads skill files itself. The Secure Tool Runtime owns the filesystem and serves content over the event broker. It rescans periodically (fingerprint-based change detection), so an edited skill is re-broadcast without an agent restart. An agent keeps the first copy of a skill that it loads. It uses changes to the skill only after you redeploy the agent or restart the Agent-Workflow Executor. When you upload a new version of a skill on the platform, the platform redeploys the agents that use it.
 
 ## Built-In Skills
 

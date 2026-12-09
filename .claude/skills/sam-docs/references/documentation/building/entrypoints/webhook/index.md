@@ -3,6 +3,8 @@ published: true
 title: Webhook Entrypoints
 description: Accept inbound HTTP requests from external systems and route each event to an agent or workflow with per-request authentication and prompt extraction.
 sidebar_position: 1
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Webhook Entrypoints
@@ -13,7 +15,7 @@ The entrypoint replies to the caller immediately with `202 Accepted` and a `task
 
 Because the caller never receives the agent's output, the visible outcome of a webhook task is whatever the target agent does through its own tools and connectors, such as posting a review comment back on the pull request that triggered it. For more information about designing the target agent around this behavior, see [Where the Result Goes](#where-the-result-goes).
 
-This page covers creating and managing webhook entrypoints from the **Entrypoints** page in the Agent Mesh UI. For the shared model that every entrypoint type follows (deployment lifecycle, status fields, credentials, and role-based access control (RBAC)), see [Configuring Entrypoints](../index.md). To define the same entrypoint as version-controllable YAML instead, see [Webhook Entrypoints with the CLI](./cli.md).
+This page covers creating and managing webhook entrypoints from the **Entrypoints** page in the Solace Agent Mesh UI. For the shared model that every entrypoint type follows (deployment lifecycle, status fields, credentials, and role-based access control (RBAC)), see [Configuring Entrypoints](../index.md). To define the same entrypoint as version-controllable YAML instead, see [Webhook Entrypoints with the CLI](./cli.md).
 
 :::note
 **Network Access**
@@ -30,7 +32,7 @@ Before you create a webhook entrypoint, decide how callers authenticate to the r
 
   The entrypoint supports senders that sign the raw request body and send the signature behind a fixed prefix, which is the GitHub convention (`X-Hub-Signature-256: sha256=<hex>`).
 
-Under enforced RBAC, every webhook request runs as an Agent Mesh *system user*, because a webhook carries no end-user identity. Entrypoints created from the UI run as the built-in default system user, which can invoke any agent or workflow that does not declare `required_scopes`. To narrow what the entrypoint can reach, define it as declarative config and set `runAs` to a scoped system user. For more information, see [Identity Under RBAC](#identity-under-rbac) and [Webhook Entrypoints with the CLI](./cli.md).
+Under enforced RBAC, every webhook request runs as an Agent Mesh *service account*, because a webhook carries no end-user identity. Entrypoints created from the UI run as the built-in default service account, which can invoke any agent or workflow that does not declare `required_scopes`. To narrow what the entrypoint can reach, define it as declarative config and set `runAs` to a scoped service account. For more information, see [Identity Under RBAC](#identity-under-rbac) and [Webhook Entrypoints with the CLI](./cli.md).
 
 ## Creating a Webhook Entrypoint
 
@@ -72,10 +74,8 @@ The following steps create a webhook entrypoint called `GitHub Event Processor` 
 
 9. To confirm that the target agent ran, look for the action the agent takes. In this example the `code-review-assistant` agent posts a comment on the commit. That effect in the external system is the confirmation that the task completed, because the entrypoint answers the caller before the agent starts and never returns the result. If the delivery shows 202 but the agent produces no effect, see [Caller Receives 202 but Nothing Happens](#caller-receives-202-but-nothing-happens).
 
-:::note
-**Webhook Tasks Are Not in Your Activities List**
-
-The **Activities** page lists the tasks you submitted. A webhook request carries no end-user identity, so its task runs as an Agent Mesh system user and does not appear there. Trace a webhook task through the sender's delivery log, which shows the HTTP response the entrypoint returned, and through the Entrypoint Executor logs, which record every rejected request at warning or error level.
+:::note[Webhook Tasks on the Activities Page]
+A webhook request carries no end-user identity, so its task runs as an Agent Mesh service account. You see it on the **Activities** page only when your role grants **Can view activities** on the target agent or holds the `activity:*:read` scope; the tasks of a route that targets a workflow are visible only under `activity:*:read`. Without that access, trace a webhook task through the sender's delivery log, which shows the HTTP response the entrypoint returned, and through the Entrypoint Executor logs, which record every rejected request at warning or error level. For more information, including how the list behaves with authentication turned off, see [Monitoring Activity](../../../using-agent-mesh/monitoring-activity.md).
 :::
 
 ## The Route
@@ -131,7 +131,7 @@ When the expression produces a non-string value, the entrypoint JSON-serializes 
 
 ### Target
 
-The route targets exactly one agent or workflow by name. The target is static, and callers cannot override it through the request. Under enforced RBAC, the entrypoint's system user must have an invoke scope for the target.
+The route targets exactly one agent or workflow by name. The target is static, and callers cannot override it through the request. Under enforced RBAC, the entrypoint's service account must have an invoke scope for the target.
 
 ## How Request Processing Works
 
@@ -166,7 +166,7 @@ Token authentication runs before the entrypoint reads the body, to avoid bufferi
 The entrypoint answers the caller with `202 Accepted` before the target agent begins work, so the caller never receives the agent's output. The outcome of a webhook task appears in two places instead, neither of which is the HTTP response:
 
 - **In the external systems the target agent reaches**: anything a person sees outside Agent Mesh is the effect of a tool or connector the agent calls while the task runs, such as a comment posted on a pull request or a message sent to a channel. This is the outcome that matters, and designing for it is the subject of the rest of this section.
-- **In the Entrypoint Executor logs**: a rejected request is logged at warning or error level with the `errorId` from its response body. A successful dispatch is logged at debug level with the target name and the task ID, so raise the log level when you need to confirm that a request was accepted and routed. A webhook task runs as an Agent Mesh system user rather than as an end user, so it does not appear on the **Activities** page, which lists the tasks you submitted yourself.
+- **In the Entrypoint Executor logs**: a rejected request is logged at warning or error level with the `errorId` from its response body. A successful dispatch is logged at debug level with the target name and the task ID, so raise the log level when you need to confirm that a request was accepted and routed. For a GitHub or GitLab sender, the same log entry also records the event name and delivery ID from the request headers, so you can match a delivery in the sender's log to the task it started. A webhook task runs as an Agent Mesh service account rather than as an end user, so it appears on the **Activities** page only when your role grants **Can view activities** on the target agent or when you hold the `activity:*:read` scope.
 
 Design the target agent so that the task ends in the action you want. The following examples pair an inbound event with the action that makes the task useful:
 
@@ -189,9 +189,9 @@ A redelivered event makes the target agent act a second time. The entrypoint doe
 
 ## Identity Under RBAC
 
-Webhook requests carry no end-user identity, so every request runs as an Agent Mesh system user, the same model that shared-channel Slack and Teams messages use. Entrypoints created from the UI run as the built-in default system user, which can invoke any agent or workflow that does not declare `required_scopes`.
+Webhook requests carry no end-user identity, so every request runs as an Agent Mesh service account, the same model that shared-channel Slack and Teams messages use. Entrypoints created from the UI run as the built-in default service account, which can invoke any agent or workflow that does not declare `required_scopes`.
 
-To restrict which agents and workflows the entrypoint can reach, define it as declarative config and set `runAs` to a custom system user scoped to only the invoke scopes it needs. A request whose system user lacks an invoke scope for the target fails with 502. For more information, see [Webhook Entrypoints with the CLI](./cli.md) and [RBAC Reference](../../../reference/rbac-reference.md).
+To restrict which agents and workflows the entrypoint can reach, define it as declarative config and set `runAs` to a custom service account scoped to only the invoke scopes it needs. A request whose service account lacks an invoke scope for the target fails with 403. For more information, see [Webhook Entrypoints with the CLI](./cli.md) and [RBAC Reference](../../../reference/rbac-reference.md).
 
 ## Managing Webhook Entrypoints
 
@@ -239,6 +239,14 @@ To resolve, verify that:
 
 The 401 response body carries an `errorId` that appears in the matching Entrypoint Executor log entry, which is useful for confirming that the request reached Agent Mesh at all. The log does not record which check failed, so work through the preceding list rather than looking for a reason in the logs.
 
+### Caller Receives 403
+
+The entrypoint's service account is not allowed to invoke the target. Under enforced RBAC, this failure occurs when the service account lacks an invoke scope for the target agent or workflow.
+
+To resolve, verify that:
+
+- The entrypoint's service account has an invoke scope for the target. An entrypoint created from the UI runs as the built-in default service account, which can invoke any target. A scoped `runAs` service account set through declarative config must include the target's invoke scope. For more information, see [RBAC Reference](../../../reference/rbac-reference.md).
+
 ### Caller Receives 404
 
 The request path does not match a deployed route. Common causes are that the entrypoint is undeployed and Agent Mesh no longer serves its route, the URL the external system calls contains a typo, or the path in the route configuration does not match the path the caller sends.
@@ -281,7 +289,7 @@ To resolve, verify that:
 
 ### Caller Receives 500
 
-The entrypoint could not evaluate the input expression. The most common cause is an expression that names no recognized source, such as `head_commit.message` written without the `input.payload:` prefix. An expression that is well formed but resolves to nothing returns 400 instead, so a 500 points at the shape of the expression rather than the contents of the request.
+The entrypoint could not evaluate the input expression. The most common cause is an expression that names no recognized source, such as `head_commit.message` written without the `input.payload:` prefix. An expression that is well formed but resolves to nothing returns 400 instead, so a 500 points at the form of the expression rather than the contents of the request.
 
 To resolve, verify that:
 
@@ -290,18 +298,17 @@ To resolve, verify that:
 
 ### Caller Receives 502
 
-The entrypoint cannot submit the task to Agent Mesh. Under enforced RBAC, this failure occurs when the entrypoint's system user lacks an invoke scope for the target agent or workflow.
+The entrypoint cannot submit the task to Agent Mesh.
 
 To resolve, verify that:
 
-- Under enforced RBAC, the entrypoint's system user has an invoke scope for the target. An entrypoint created from the UI runs as the built-in default system user, which can invoke any target. A scoped `runAs` system user set through declarative config must include the target's invoke scope. For more information, see [RBAC Reference](../../../reference/rbac-reference.md).
-- The Entrypoint Executor can reach the event broker. A broker publish failure also surfaces as 502.
+- The Entrypoint Executor can reach the event broker. If the entrypoint cannot publish to the event broker, the caller receives 502.
 
-For an entrypoint running as the built-in default system user, an undeployed target does not produce 502. See [Caller Receives 202 but Nothing Happens](#caller-receives-202-but-nothing-happens).
+For an entrypoint running as the built-in default service account, an undeployed target does not produce 502. See [Caller Receives 202 but Nothing Happens](#caller-receives-202-but-nothing-happens).
 
 ### Caller Receives 202 but Nothing Happens
 
-The entrypoint accepted the request and dispatched the task, but no agent ever ran it. The entrypoint acknowledges as soon as it publishes the task to the event broker, and publishing to a target that no agent or workflow is serving succeeds, so a misspelled or undeployed target produces a normal `202` and silence. This is the failure mode to suspect whenever deliveries look successful on the sender's side and the target never acts.
+The entrypoint accepted the request and dispatched the task, but no agent ever ran it. The entrypoint acknowledges as soon as it publishes the task to the event broker, and publishing to a target that no agent or workflow is serving succeeds, so a misspelled or undeployed target produces a normal `202` and silence. Suspect this failure mode whenever deliveries look successful on the sender's side and the target never acts.
 
 To resolve, verify that:
 

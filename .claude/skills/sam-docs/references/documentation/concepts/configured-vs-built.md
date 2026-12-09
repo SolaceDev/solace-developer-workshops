@@ -3,11 +3,13 @@ published: true
 title: "Extending Agent Mesh: Configuration or Code"
 description: "When to declare a resource in YAML and when to build it in Go. The split is meaningful for tools; everything else is YAML."
 sidebar_position: 5120
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # Extending Agent Mesh: Configuration or Code
 
-Agent Mesh authors most resources (agents, entrypoints, workflows, and skills) entirely in YAML. The one place a choice appears is for **tools**, where you can either declare a tool in YAML (the configuration path) or write it as a Go binary against `pkg/samtoolsdk` (the code path). That decision is real and worth making deliberately. Everywhere else, YAML is the customer surface.
+Solace Agent Mesh authors most resources (agents, entrypoints, workflows, and skills) entirely in YAML. The one place a choice appears is for **tools**, where you can either declare a tool in YAML (the configuration path) or write it as a Go binary against `pkg/samtoolsdk` (the code path). That decision is real and worth making deliberately. Everywhere else, YAML is the customer surface.
 
 ## The Two Tool Paths
 
@@ -23,11 +25,11 @@ The configuration-or-code choice does **not** extend to agents, entrypoints, wor
 | Resource | What you author | Why there is no separate code path |
 |---|---|---|
 | **Agent** | YAML file under `configs/agents/` | The runtime owns the large language model (LLM) loop, tool dispatch, streaming, embed resolution, peer routing, session persistence, and the Agent-to-Agent (A2A) wire format. The declared surface, combined with the tool taxonomy (built-in, MCP, OpenAPI, custom), covers customer-facing flexibility. |
-| **Entrypoint** | YAML file under `configs/entrypoints/` selecting one of `httpsse`, `eventmesh`, `slack`, `email`, `mcp`, `teams`, `webhook`, or `whatsapp` | The entrypoint transports ship in the runtime. Adding a new transport is a Solace-side change, not a customer authoring path. The MCP entrypoint is the usual answer when you want to expose Agent Mesh to an integration the runtime does not ship. |
+| **Entrypoint** | YAML file under `configs/entrypoints/` selecting one of `httpsse`, `eventmesh`, `slack`, `mcp`, `teams`, `webhook`, `whatsapp`, or `agent_link` | The entrypoint transports ship in the runtime. Adding a new transport is a Solace-side change, not a customer authoring path. The MCP entrypoint is the usual answer when you want to expose Agent Mesh to an integration the runtime does not ship. |
 | **Workflow** | YAML using the workflow domain-specific language (DSL): `agent`, `switch`, `map`, `loop`, and nested `workflow` nodes | The DSL composes existing agent and workflow primitives. Custom node types are an internal extension point, not a customer authoring path. |
 | **Skill** | A `SKILL.md` manifest plus a directory of references and assets | A skill is a bundle. The configuration-or-code choice applies to the **tools inside** the bundle, not to the bundle itself. |
 
-If YAML cannot express what you need, the answer is almost always a custom-coded tool, not a custom agent or entrypoint.
+If YAML cannot express what you need, the answer is almost always a custom-coded tool, not a custom agent or entrypoint. The exception is an agent that your team already builds in Python with an agent framework: it can join Agent Mesh as a link agent through an Agent Link Entrypoint. For more information, see [Agent Link Entrypoints (Early Access)](../building/entrypoints/agent-link/index.md).
 
 ## Choosing Between the Configuration Path and the Code Path
 

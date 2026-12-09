@@ -3,11 +3,13 @@ published: true
 title: Kubernetes Quick Start
 description: Deploy Agent Mesh on Kubernetes in minutes using the Helm chart with an embedded event broker, bundled PostgreSQL, and bundled storage. Evaluation and proof of concept use only.
 sidebar_position: 351
+type: tutorial
+tags: [product:agent-mesh]
 ---
 
 # Kubernetes Quick Start
 
-This guide walks you through a minimal Kubernetes deployment of Agent Mesh using the Helm chart. For the prerequisites common to every install path, see [Before You Begin](../before-you-begin.md).
+This guide walks you through a minimal Kubernetes deployment of Solace Agent Mesh using the Helm chart. For the prerequisites common to every install path, see [Before You Begin](../before-you-begin.md).
 
 :::warning Evaluation and Proof of Concept Only
 The quick start deploys an embedded event broker and bundled PostgreSQL and object storage. These components are for evaluation only. They do not provide high availability or backup and restore, and they are not sized for production traffic. For a production-grade deployment, see [Installing Kubernetes for Production](./production.md).
@@ -117,10 +119,10 @@ To confirm Agent Mesh is healthy, run the following in a separate terminal while
 
 ```bash
 curl -s http://localhost:8080/health
-curl -s http://localhost:8080/api/v1/platform/health
+curl -s http://localhost:8080/api/v2/platform/health
 ```
 
-Both endpoints return a successful response when Agent Mesh is running correctly.
+Both endpoints return a successful response when Agent Mesh is running correctly. If `/health` succeeds but the platform endpoint returns `404 Not Found`, your release does not serve `/api/v2/platform/`. Upgrade Agent Mesh, or check `/api/v1/platform/health` instead.
 
 ## Next Steps
 

@@ -1,12 +1,15 @@
 ---
+published: true
 title: Install and Deploy
 description: Choose your install path — desktop bundle or Kubernetes — then configure, monitor, and troubleshoot your deployment.
 sidebar_position: 0
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # Install and Deploy
 
-This section covers everything you need to get Agent Mesh running. If you haven't yet chosen an installation option, see [Choosing Your Installation Path](../getting-started/choosing-your-path.md).
+This section covers everything you need to get Solace Agent Mesh running. If you haven't yet chosen an installation option, see [Choosing Your Installation Path](../getting-started/choosing-your-path.md).
 
 ## Before You Begin
 

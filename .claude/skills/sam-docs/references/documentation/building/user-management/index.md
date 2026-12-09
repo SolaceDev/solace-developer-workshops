@@ -3,11 +3,13 @@ published: true
 title: Managing Users and Roles
 description: Control what people can do in Agent Mesh from the User Management page by defining roles, granting them to users directly, and mapping them to identity-provider group claims.
 sidebar_position: 1
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Managing Users and Roles
 
-Agent Mesh decides what each person can do by resolving the set of *roles* they hold. A role is a named collection of *scopes*, and a scope is a single permission such as the right to invoke one agent. You manage all of this from the **User Management** page in the Agent Mesh UI.
+Solace Agent Mesh decides what each person can do by resolving the set of *roles* they hold. A role is a named collection of *scopes*, and a scope is a single permission such as the right to invoke one agent. You manage all of this from the **User Management** page in the Agent Mesh UI.
 
 This page covers the concepts behind roles and how to create and grant them from the Agent Mesh UI. To turn enforcement on in the first place, see [Enabling Role-Based Access Control (RBAC)](../../administering/enabling-rbac.md). To manage the same resources as version-controlled YAML, see [Managing Users and Roles with the CLI](./cli.md).
 
@@ -35,7 +37,7 @@ You need the following before you start:
 - Single sign-on configured. The **Users** tab lists the people who have signed in to your deployment, so a deployment with no real logins has an empty directory. For more information, see [Enabling Single Sign-On (SSO)](../../administering/enabling-sso.md).
 - A signed-in account holding the super administrator grant, which authorizes every action in Agent Mesh. Every change on this page requires it. For more information about establishing the first super administrator, see [Common Scopes](../../reference/rbac-reference.md#common-scopes) in the RBAC Reference.
 
-To open the page, select **User Management** in the navigation bar. It appears at the bottom, next to **User Account** and **Log Out**.
+To open the page, expand **System Settings** on the navigation bar and select **User Management**.
 
 If you do not hold the super administrator grant, **User Management** does not appear, and browsing directly to its address returns you to the chat page. An administrator can also hide the page for everyone by setting `SAM_FEATURE_RBAC` to `false`, which leaves the underlying API and `sam config apply` working as before.
 
@@ -54,11 +56,11 @@ The following example gives everyone in an identity-provider group access to a s
 
 ### Step 1: Create the Role
 
-1. Select **User Management** in the navigation bar, then select the **Roles** tab.
+1. On the navigation bar, expand **System Settings**, select **User Management**, then select the **Roles** tab.
 
 2. Select **Create Role**.
 
-   The **Create Role** dialog box opens on its **Access** tab.
+   The **Create Role** dialog opens on its **Access** tab.
 
 3. Enter a **Name** and a **Description**. For example:
 
@@ -103,14 +105,14 @@ The **Scopes** tab identifies each agent and workflow by its generated id, not b
 
    The mapping appears in the table, and everyone whose group claim carries that value now holds the role.
 
-The dialog box has no field for which claim to read. The claim key is a single deployment-wide setting an administrator configures separately. Every mapping reads the same claim, and you cannot vary it per mapping.
+The dialog has no field for which claim to read. The claim key is a single deployment-wide setting an administrator configures separately. Every mapping reads the same claim, and you cannot vary it per mapping.
 
 :::warning
 Agent Mesh compares claim values exactly, with no normalization. The **Claim Value** must reproduce what the token carries, including any leading slash or path prefix your identity provider emits, such as `/sam-engineering`. A value that differs only in case or in a prefix matches nobody, and Agent Mesh reports no error, because a mapping that matches nobody is indistinguishable from one whose group has zero members.
 :::
 
 :::warning
-If no administrator has configured the claim key, the dialog box warns you and still saves the mapping. The mapping grants no roles until that key exists, so it appears to succeed while doing nothing.
+If no administrator has configured the claim key, the dialog warns you and still saves the mapping. The mapping grants no roles until that key exists, so it appears to succeed while doing nothing.
 :::
 
 ### Step 3: Verify the Result
@@ -131,13 +133,13 @@ The **Roles** tab lists every role in the deployment. Filter by name, or filter 
 
 Only **Custom** roles show a value in the **Created By** column. The others show a dash, because no user authored them.
 
-Select **More** on any row to reach its actions. For a **Custom** role, the menu contains **Add to Default Roles**, **View**, **Edit**, and **Delete**. The first item is labeled **Remove from Default Roles** when the role is already a default. For a **System** or **Built-in** role, the menu contains **View** only. A **Built-in** role can still become a default role, but you select it in the **Manage Default Roles** dialog box rather than from its row.
+Select **More** on any row to reach its actions. For a **Custom** role, the menu contains **Add to Default Roles**, **View**, **Edit**, and **Delete**. The first item is labeled **Remove from Default Roles** when the role is already a default. For a **System** or **Built-in** role, the menu contains **View** only. A **Built-in** role can still become a default role, but you select it in the **Manage Default Roles** dialog rather than from its row.
 
 ### Deleting a Role
 
 When you delete a role, Agent Mesh asks you to confirm and then removes the role permanently. Agent Mesh also removes every grant that references the role, so every user who holds it loses that access.
 
-You cannot delete a role that is currently a default role. Remove it from the default set first, using either **Remove from Default Roles** on its row or the **Manage Default Roles** dialog box.
+You cannot delete a role that is currently a default role. Remove it from the default set first, using either **Remove from Default Roles** on its row or the **Manage Default Roles** dialog.
 
 ## Managing Default Roles
 
@@ -149,14 +151,14 @@ Default roles cover the person who matches nothing else, such as a new employee 
 
 3. Select one or more roles in **Default Roles**, then select **Save**.
 
-The **Roles** table marks each role in the default set, so you can identify them without opening the dialog box.
+The **Roles** table marks each role in the default set, so you can identify them without opening the dialog.
 
 :::note
 **System** roles cannot be default roles, so they do not appear in the picker. **Custom** and **Built-in** roles both appear.
 :::
 
 :::warning
-Agent Mesh ships one **Built-in** role, `sam_manager`. The role manages almost every part of Agent Mesh, including agents, workflows, connectors, entrypoints, skills, toolsets, models, evaluations, and analytics. It cannot manage access control. It can also invoke every agent and workflow, read the per-user content in analytics reports, read from and post to other users' notification inboxes, and change the settings for the Agent Mesh UI, including the system purpose that agents reached through it receive. Selecting it as a default role gives all of those permissions to every user who matches nothing else. Create a narrow **Custom** role for the default set instead.
+Agent Mesh ships one **Built-in** role, `sam_manager`, which manages agents, workflows, connectors, entrypoints, skills, toolsets, models, evaluations, and budgets, but not access control. Because it can change any budget, its holders can raise their own spending limit. It can also invoke every agent and workflow; read every user's feedback ratings and comments; view every user's model spend and token usage, with their names and email addresses; send other users notifications, manage their notifications and notification settings, and answer their input requests; and change the Agent Mesh UI settings, including the system purpose that the Agent Mesh UI sends to agents. Selecting it as a default role gives these permissions to every user who matches nothing else, so create a narrow **Custom** role for the default set instead.
 :::
 
 :::warning
@@ -171,11 +173,11 @@ You can map each claim value only once. To grant several roles from one group, l
 
 When you delete a mapping, Agent Mesh asks you to confirm and identifies the mapping by claim value rather than by name, because the claim value is what identifies the mapping. The name is a label for your own use, and changing it does not repoint the mapping.
 
-Both this tab and the **Edit User Roles** dialog box describe the roles you can select as custom roles, but **Built-in** roles are selectable as well. The rule that holds in both places is that **System** roles are not available, because Agent Mesh cannot modify a role an operator loads from a file.
+Both this tab and the **Edit User Roles** dialog describe the roles you can select as custom roles, but **Built-in** roles are selectable as well. The rule that holds in both places is that **System** roles are not available, because Agent Mesh cannot modify a role an operator loads from a file.
 
 ## Managing Users
 
-The **Users** tab lists the people who have signed in to your deployment. Filter by name or email, filter by role, or sort by the **User** column.
+The **Users** tab lists the people who have signed in to your deployment. Filter by name or email, filter by role, or sort by the **User** column. The **Budget** column shows the budget that applies to each user. For more information, see [Managing One User's Budget](../../administering/budgets/index.md#managing-one-users-budget).
 
 Agent Mesh adds a person to this directory the first time they sign in. Someone who has an account with your identity provider but has never signed in to Agent Mesh does not appear, so you cannot assign them a role from this page. To give access to people who have not signed in yet, use a claim mapping, which applies the moment they arrive, or grant the role with `sam config apply`. Agent Mesh stores that grant and applies it when the person first signs in. For more information, see [Managing Users and Roles with the CLI](./cli.md).
 
@@ -186,29 +188,30 @@ Agent Mesh adds a person to this directory the first time they sign in. Someone 
 2. Select the roles to grant, then select **Save**.
 
 :::warning
-This dialog box sets only the grants you make directly to the user. Roles from a claim mapping or from Agent Mesh configuration stay in effect and do not appear here, so clearing every role can leave a user with access after you appear to have revoked it. To revoke a role that comes from a claim mapping, remove the person from the group in your identity provider, which takes effect the next time their token is issued. Editing the mapping instead affects everyone whose claim carries that value, not just this person. To revoke one that comes from Agent Mesh configuration, an operator must change the YAML files. The **Roles** column in the table shows everything the user holds.
+This dialog sets only the grants you make directly to the user. Roles from a claim mapping or from Agent Mesh configuration stay in effect and do not appear here, so clearing every role can leave a user with access after you appear to have revoked it. To revoke a role that comes from a claim mapping, remove the person from the group in your identity provider, which takes effect the next time their token is issued. Editing the mapping instead affects everyone whose claim carries that value, not just this person. To revoke one that comes from Agent Mesh configuration, an operator must change the YAML files. The **Roles** column in the table shows everything the user holds.
 :::
 
-### System Users
+### Service Accounts
 
-A system user is a principal that belongs to Agent Mesh instead of to your identity provider. It exists for automated processes, not for people who sign in. A machine entrypoint such as a webhook runs as one, so that requests arriving with no end-user identity still carry real permissions.
+A service account is a principal that belongs to Agent Mesh instead of to your identity provider. It exists for automated processes, not for people who sign in. A machine entrypoint such as a webhook runs as one, so that requests arriving with no end-user identity still carry real permissions.
 
-System users appear in this list with a **System User** badge, and the line under the name reads `Run as:` followed by the name an entrypoint points at. Their rows have no actions. A system user that you declare gets its roles from its configuration file, and the next `sam config apply` overwrites any edit you make here. The built-in `default` and `eval` system users are not declared in your configuration; their roles ship with Agent Mesh. To limit what an entrypoint can reach, declare a system user of your own. For more information, see [Machine Entrypoints and System Users](../../administering/enabling-rbac.md#machine-entrypoints-and-system-users).
+Service accounts appear in this list with a **Service Account** badge, and the line under the name reads `Run as:` followed by the name an entrypoint points at. Their rows have no actions. A service account that you declare gets its roles from its configuration file, and the next `sam config apply` overwrites any edit you make here. The built-in `default` and `eval` service accounts are not declared in your configuration; their roles ship with Agent Mesh. To limit what an entrypoint can reach, declare a service account of your own. For more information, see [Machine Entrypoints and Service Accounts](../../administering/enabling-rbac.md#machine-entrypoints-and-service-accounts).
 
 ## Seeing Who Can Reach an Agent or Workflow
 
-To answer the reverse question, start from the resource rather than from this page. On the **Agent Management** page, select **More** on an agent's row and select **View Access**. The **User Access** dialog box lists the users who can invoke that agent, whether they receive that access directly or through a claim mapping. System users that can invoke the agent appear with a **System User** badge. The **Workflows** page offers the same action on a workflow's row. For more information about the Agent Management page, see [Creating Agents](../agents/index.md).
+To answer the reverse question, start from the resource rather than from this page. On the **Agents** page (**Builder** > **Agents**), select **More** on an agent's row and select **View Access**. The **User Access** dialog lists the users who can invoke that agent, whether they receive that access directly or through a claim mapping. Service accounts that can invoke the agent appear with a **Service Account** badge. The **Workflows** page (**Builder** > **Workflows**) offers the same action on a workflow's row. For more information about the **Agents** page, see [Creating Agents](../agents/index.md).
 
-The list covers system users and people who have signed in. A person who has never signed in does not appear, even if a claim mapping grants them access when they first sign in.
+The list covers service accounts and people who have signed in. A person who has never signed in does not appear, even if a claim mapping grants them access when they first sign in.
 
 ## Defining Users and Roles as Code Instead
 
-You can author everything on this page as version-controlled YAML and apply it with `sam config apply`, which suits GitOps and automation. That path also grants the permissions the role editor cannot express, such as building agents or managing entrypoints, and it is the only way to create a system user. For more information, see [Managing Users and Roles with the CLI](./cli.md).
+You can author everything on this page as version-controlled YAML and apply it with `sam config apply`, which suits GitOps and automation. That path also grants the permissions the role editor cannot express, such as building agents or managing entrypoints, and it is the only way to create a service account. For more information, see [Managing Users and Roles with the CLI](./cli.md).
 
 ## Next Steps
 
 You control who can reach which agents. Most readers next want to widen or tighten that boundary:
 
 - To author the same resources as version-controlled YAML, see [Managing Users and Roles with the CLI](./cli.md).
-- To set the system user a webhook or event-mesh entrypoint runs as, see [Configuring Entrypoints](../entrypoints/index.md).
+- To set the service account a webhook or event-mesh entrypoint runs as, see [Configuring Entrypoints](../entrypoints/index.md).
 - To put real logins in front of the roles you just created, see [Enabling Single Sign-On (SSO)](../../administering/enabling-sso.md).
+- To set a monthly limit on each user's model spend, see [Managing Model Spend with Budgets](../../administering/budgets/index.md).

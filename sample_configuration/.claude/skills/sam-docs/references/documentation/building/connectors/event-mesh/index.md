@@ -1,7 +1,10 @@
 ---
+published: true
 title: Event Mesh Connectors
 description: Configure Event Mesh connectors so agents can send messages to backend services over a Solace event broker using Request-Reply or Publish-Subscribe.
 sidebar_position: 1
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Event Mesh Connectors
@@ -37,7 +40,7 @@ You require at least one event broker to use this connector. This connector is t
 This connector covers the outbound direction, where agents publish messages to the event broker. For the inbound direction, where event broker messages trigger an agent, use an Event Mesh Entrypoint. For more information, see [Event Mesh Entrypoints](../../entrypoints/event-mesh/index.md).
 :::
 
-You can create and manage Event Mesh connectors from the **Connectors** page in the Agent Mesh UI. For the general connector workflow, including assigning connectors to agents, see [Configuring Connectors](../index.md). To define the same connector as version-controllable YAML instead, see [Event Mesh Connectors via the CLI](./cli.md).
+You can create and manage Event Mesh connectors from the **Connectors** page in the Solace Agent Mesh UI. For the general connector workflow, including assigning connectors to agents, see [Configuring Connectors](../index.md). To define the same connector as version-controllable YAML instead, see [Event Mesh Connectors via the CLI](./cli.md).
 
 ## Prerequisites
 
@@ -46,7 +49,7 @@ Before you create an Event Mesh connector, ensure that you have:
 - Access to a Solace event broker service, with its Host URI, Message VPN name, client username, and client password.
 - Permission for the client username to publish to the topics your tools use and, for Request-Reply tools, to subscribe to the connector's reply topics. We recommend that you coordinate with the administrator for your Solace event broker to configure the appropriate ACL profile. For more information, see [Security Considerations](#security-considerations).
 - A backend service that consumes the topics your tools publish to. For Request-Reply tools, the service must also publish a correlated response to the reply topic the connector provides. Without a responding service, Request-Reply tools time out.
-- Network connectivity from Agent Mesh to the event broker. Verify that firewalls and security groups allow outbound traffic to the event broker's messaging port.
+- Network connectivity from Agent Mesh to the event broker. Verify that firewalls and security groups allow outbound traffic to the event broker's messaging port, which is the port in the Host URI. Agent Mesh opens the connection as a client, so the event broker needs no inbound path to Agent Mesh.
 
 ## Connector Configuration
 

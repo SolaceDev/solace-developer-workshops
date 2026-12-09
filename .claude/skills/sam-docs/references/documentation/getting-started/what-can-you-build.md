@@ -3,11 +3,13 @@ published: true
 title: What Can You Build?
 description: Concrete use cases for Agent Mesh, with pointers into the building documentation.
 sidebar_position: 130
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # What Can You Build?
 
-Agent Mesh is a general-purpose platform, but a few patterns come up repeatedly. The following scenarios illustrate what teams are building with it and point you toward the documentation that takes you further.
+Solace Agent Mesh is a general-purpose platform, but a few patterns come up repeatedly. The following scenarios illustrate what teams are building with it and point you toward the documentation that takes you further.
 
 ## A Knowledge Assistant Connected to Your Own Data
 

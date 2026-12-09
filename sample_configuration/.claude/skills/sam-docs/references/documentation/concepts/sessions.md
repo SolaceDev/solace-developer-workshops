@@ -1,12 +1,15 @@
 ---
+published: true
 title: Sessions
 description: "How Agent Mesh persists conversations and manages the LLM context window: backends, session keying per entrypoint type, history compaction, and what stays in scope across turns."
 sidebar_position: 5100
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # Sessions
 
-Sessions and [Artifacts](./artifacts.md) are the two persistence surfaces Agent Mesh exposes to a conversation. This page covers sessions: the conversation thread that ties a sequence of user turns and agent responses together, where the history lives, how the entrypoint derives a session ID from whatever surface a user comes in on, and how Agent Mesh keeps the conversation inside the model's context window without losing context across turns.
+Sessions and [Artifacts](./artifacts.md) are the two persistence surfaces Solace Agent Mesh exposes to a conversation. This page covers sessions: the conversation thread that ties a sequence of user turns and agent responses together, where the history lives, how the entrypoint derives a session ID from whatever surface a user comes in on, and how Agent Mesh keeps the conversation inside the model's context window without losing context across turns.
 
 ## What a Session Is
 
@@ -36,12 +39,13 @@ A session ID is the primary key the session store indexes on. Each entrypoint ty
 |---|---|---|
 | Web UI (HTTP and Server-Sent Events (SSE)) | Browser session cookie (signed with `session_secret_key`), per authenticated user | The cookie is opaque to the user; the entrypoint maps it to a session row. JSON Web Token (JWT) subject identifies the user; the session ID is per browser tab or conversation. |
 | Slack | `(channel, thread_ts)` | Every thread is its own conversation. An `@`-mention in a channel root opens a new session; direct messages are sessioned per direct-message channel. |
-| Email | Email thread (`Thread-Index` and `In-Reply-To`, falling back to `Message-ID`) | Replies that thread together share a session; an unrelated email from the same sender opens a new one. Lowercase canonicalization runs on the user **identity**, not on the session key. |
-| MCP | OAuth identity claim (`user_id_claim`, default `email`) | Each authenticated Model Context Protocol (MCP) caller gets a session per agent it delegates to. Public unauthenticated mode collapses everyone to a single session, which is fine for local development only. |
-| Event mesh | Per-message ephemeral: each inbound broker message mints its own session, which does not carry over to the next message | Suits event-driven flows where each inbound message is treated as its own task. |
+| MCP | The client's Model Context Protocol (MCP) session (protocol versions before 2026-07-28), or the `sessionId` that each tool result returns (protocol version 2026-07-28) | A client on an earlier protocol version keeps one Agent Mesh session for the life of its MCP session. A client on protocol version 2026-07-28 has no MCP session, so each tool result ends with a `sessionId`. If the client passes the `sessionId` back on the next call, the same session continues. If the client leaves it out, a new session starts. The entrypoint identifies the user by the OAuth identity claim set in `user_id_claim` (default `email`) and accepts a `sessionId` only from the user it issued the `sessionId` to. With authentication off, every caller acts as one user, so turn authentication off for local development only. |
+| Event mesh | Per-message ephemeral: each inbound event broker message mints its own session, which does not carry over to the next message | Suits event-driven flows where each inbound message is treated as its own task. |
 | Teams | Teams-issued `convID` plus a day bucket (`personal:{convID}:{YYYYMMDD}` / `groupChat:{convID}:{YYYYMMDD}` / `channel:{convID}:{YYYYMMDD}`) | Deliberately **not** keyed on the resolved user identity. The email-to-aadObjectID lookup that resolves the user can transiently fail and would otherwise split one chat across multiple sessions; `convID` is immutable for the lifetime of the chat, so it stays consistent. The day bucket resets the session daily. |
+| WhatsApp | The sender's WhatsApp ID plus the start time of the sender's current session (`whatsapp:{sender_id}:{session_start}`) | One conversation per sender, because every WhatsApp chat is 1:1. After 24 hours without a message from the sender, the next message starts a new session with a new start time. A change in the Agent Mesh user that the sender acts as also opens a new session. |
+| Google Chat (Early Access) | The Chat space and thread (`dm:{space}:{thread}` in a direct message, `space:{space}:{thread}` in a space or group chat), reduced to a SHA-256 digest prefixed `gc:` when the key exceeds 128 characters | Every Chat thread is its own conversation, in a direct message as much as in a space. A message that starts no thread keys on the message itself, so it begins a new conversation. There is no time-based expiry. A change in the Agent Mesh user that the sender acts as opens a new session. |
 
-The principle that makes these choices coherent: a session key must collapse the same conversational context onto the same row, and only that context. Slack threads are conversations, so `(channel, thread_ts)` is correct. Email replies thread by reference, so the thread root is correct; two unrelated emails from the same sender open two sessions. MCP clients are software, so an OAuth identity is correct. Event mesh messages are usually one-shot transformations, so the key derived from each inbound message stands alone.
+The principle that makes these choices coherent: a session key must collapse the same conversational context onto the same row, and only that context. Slack threads are conversations, so `(channel, thread_ts)` is correct. An MCP client's conversation is its MCP session or, on protocol version 2026-07-28, the `sessionId` it passes back, so the entrypoint keys on whichever applies. Event mesh messages are usually one-shot transformations, so the key derived from each inbound message stands alone.
 
 When a user wonders "why doesn't the agent remember what I said yesterday?" or "why is the agent confusing my conversation with someone else's?", the answer is almost always one row up in the preceding table. The entrypoint's session key is doing what it was configured to do, and what it was configured to do is not what the operator expected.
 
@@ -78,8 +82,8 @@ The Agent Mesh answer is **history compaction**. When the model would otherwise 
 
 Compaction runs in two modes. Both end with the same effect: older messages collapse into a summary, the remaining messages stay verbatim, and the next LLM call uses the smaller history.
 
-- **Reactive auto-compaction.** When the LLM returns a context-limit error during a turn, the runtime catches it, runs a summarization LLM call against the older messages in the session, replaces those messages with the summary, and retries the original call. Enabled by default (`auto_summarization.enabled: true`); tune the post-summary size via `auto_summarization.compaction_percentage` (default `0.25`, meaning 25% of the conversation is compacted into the summary). If retry after compaction still exceeds the window, the runtime retries up to a small fixed number of times before returning a "conversation too long" error.
-- **Manual compaction.** Operators or end users can compact a session on demand without waiting for the context-limit boundary. The Agent Mesh UI context-usage indicator surfaces a compact button on every conversation. The button lets you pick how much of the recent conversation to keep verbatim: choosing 50% keeps roughly the newest half and folds the older half into the summary; choosing 25% keeps only the newest quarter and folds the older three-quarters into the summary.
+- **Reactive auto-compaction.** When the LLM returns a context-limit error during a turn, the runtime catches it, runs a summarization LLM call against the older messages in the session, replaces those messages with the summary, and retries the original call. Automatic compaction is on by default (`auto_summarization.enabled: true`); set how much of the conversation is summarized with `auto_summarization.compaction_percentage` (default `0.25`, meaning the oldest 25% of the conversation is compacted into the summary). If the retried call still exceeds the window, the runtime compacts and retries up to three times in total before returning an error that asks the user to start a new conversation.
+- **Manual compaction.** A user can compact their own session on demand without waiting for the context-limit boundary. In the Agent Mesh UI, the context-usage indicator appears when the model's maximum input size is known and the conversation uses at least half of it. Its **Compress Conversation** button compacts the conversation. Manual compaction summarizes the same share of the conversation that `auto_summarization.compaction_percentage` sets, and it works even when automatic compaction is turned off.
 
 The flow is the same in both cases; only the trigger differs:
 
@@ -95,9 +99,9 @@ flowchart LR
   retry --> write
 ```
 
-The compacted history is what the store records: the summary persists, the original older turns do not. Subsequent turns load the compacted history just like any other history. The summary message carries metadata so the runtime can distinguish it from a user or assistant turn (the Agent Mesh UI renders it as a system note rather than a chat bubble), but on the wire to the LLM it is one more message in the conversation.
+The session store keeps the original messages and records the summary alongside them, with a marker for the last message that the summary covers. When the agent loads the history on a later turn, it replaces the covered messages with the summary, so the LLM receives the summary as one more message in the conversation instead of the older turns. The Agent Mesh UI keeps showing the original messages and adds a note that the conversation was compacted.
 
-A few details to keep in mind. The compaction LLM call uses the agent's configured model; a long conversation hitting the context limit pays one extra LLM round-trip on the turn that triggers it. The 25% default is conservative; a chattier agent with cheap tokens can lower it to compact less aggressively, a budget-constrained agent with expensive tokens can raise it to compact more aggressively. `max_input_tokens` is resolved in this order: the value on the agent's bound model configuration, then the runtime's static catalog for that model, then unset if neither carries a value. Set an explicit value on the model configuration when you want to compact earlier than the model's hard limit, for example to leave headroom for tool results.
+A few details to keep in mind. The compaction LLM call uses the agent's configured model; a long conversation hitting the context limit pays one extra LLM round-trip on the turn that triggers it. The 25% default is conservative; a chattier agent with cheap tokens can lower it to compact less aggressively, a budget-constrained agent with expensive tokens can raise it to compact more aggressively. Automatic compaction runs only when the provider reports that the context limit was exceeded. The `max_input_tokens` setting does not change when compaction runs; it sets the maximum that the context-usage indicator measures against. Agent Mesh resolves it in this order: the value on the agent's bound model configuration, then the runtime's static catalog for that model, then unset if neither carries a value.
 
 ## Lifecycle
 
@@ -107,7 +111,7 @@ A session's lifetime is bounded by the mode the task ran under and by what the o
 - **Update.** Every turn writes the row again, appending the new messages, bumping the optimistic-lock version, and refreshing `updatedAt`. The runtime uses the version to detect concurrent writers and retry on conflict.
 - **Compact.** Reactive or manual compaction rewrites the history field; the row's identity does not change.
 - **Discard (run-based tasks only).** A sub-task delegation, peer call, or workflow-node invocation writes its session row but the row is not re-used on a subsequent task. It stays in the database for audit but does not participate in any further conversation.
-- **Retain.** Agent Mesh does not ship a background retention sweep. SQLite and PostgreSQL databases grow until you trim them. Sessions follow the same lifetime model as [Artifacts](./artifacts.md): durable across the conversation's life, not auto-purged. Operational guidance for sizing, snapshots, and retention lives in [Managing Backups and Data Retention](../administering/backups-and-data-retention.md).
+- **Retain.** The entrypoint's data-retention sweep prunes task, feedback, and event rows past a configurable age. The sweep does not cover session rows, so SQLite and PostgreSQL databases grow until you trim them. Sessions follow the same lifetime model as [Artifacts](./artifacts.md): durable across the conversation's life, not auto-purged. Operational guidance for sizing, snapshots, and retention lives in [Managing Backups and Data Retention](../administering/backups-and-data-retention.md).
 
 ## What Next?
 

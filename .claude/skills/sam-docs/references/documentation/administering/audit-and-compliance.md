@@ -3,11 +3,13 @@ published: true
 title: Managing Audit and Compliance
 description: The audit event types Agent Mesh emits, the audit slog schema, the JSON-handler requirement, and how to ship audit records to your log aggregator for retention and query.
 sidebar_position: 860
+type: reference
+tags: [product:agent-mesh]
 ---
 
 # Managing Audit and Compliance
 
-Audit logging in Agent Mesh is **structured JSON slog output**. Every security-relevant event — authentication, role-based access control (RBAC) decisions on tools, agents, and the control plane, tool-execution outcomes, and resource-sharing changes — is emitted as a record on the process's standard slog handler. There is no built-in audit database, no audit query API, and no retention engine inside the runtime. Operators ship slog output to an external log aggregator (Datadog, Splunk, CloudWatch, Loki, or `journald` plus cold storage) and decide retention, immutability, query, and alerting *there*.
+Audit logging in Solace Agent Mesh is **structured JSON slog output**. Every security-relevant event — authentication, role-based access control (RBAC) decisions on tools, agents, and the control plane, tool-execution outcomes, and resource-sharing changes — is emitted as a record on the process's standard slog handler. There is no built-in audit database, no audit query API, and no retention engine inside the runtime. Operators ship slog output to an external log aggregator (Datadog, Splunk, CloudWatch, Loki, or `journald` plus cold storage) and decide retention, immutability, query, and alerting *there*.
 
 Secrets that appear alongside audit records are handled separately — see [Managing Secrets](./secrets-management.md). The TLS material that protects the event broker and HTTP listeners is in [Configuring TLS](./tls.md). The roles and scopes that the RBAC events reference are in [RBAC Reference](../reference/rbac-reference.md).
 
@@ -58,7 +60,9 @@ Authoritative field lists ship with the binary. When authoring alerts, query a l
 
 Audit records carry a bounded set of fields — the security-decision fields, the resource-sharing fields, and the standard slog envelope:
 
-`seq`, `userID`, `taskID`, `agentName`, `tool`, `sessionID`, `scopes`, `requiredScopes`, `method`, `appName`, `duration_ms`, `error`, `reason`, `actor`, `resourceType`, `resourceID`, `recipientEmail`, `recipientEmails`, `accessLevel` — plus the slog-level `time`, `level`, `msg`, the `logger_name=audit` tag added by the audit logger, and the `component=<service>` tag that names the emitting binary.
+`seq`, `userID`, `taskID`, `agentName`, `tool`, `sessionID`, `scopes`, `requiredScopes`, `method`, `appName`, `duration_ms`, `error`, `reason`, `actor`, `resourceType`, `resourceID`, `recipientEmail`, `recipientEmails`, `accessLevel`, `credentialID` (only when an API key made the request) — plus the slog-level `time`, `level`, `msg`, the `logger_name=audit` and `processID` tags added by the audit logger, and the `component=<service>` tag that names the emitting binary.
+
+When tracing is enabled, audit records that Agent Mesh writes with a span's context, such as the record of a failed tool execution, also carry `trace_id` and `span_id`. For more information, see [Correlating Logs with Trace Spans](./observability.md#correlating-logs-with-trace-spans).
 
 Deliberately excluded from the security-decision events:
 
@@ -69,13 +73,13 @@ Deliberately excluded from the security-decision events:
 
 The resource-sharing events are the one place a recipient's email address appears (`recipientEmail` / `recipientEmails`), because naming the party a resource was shared with is the point of a sharing-audit record. If your data-classification scope treats recipient emails as sensitive, account for those four event types when you size and gate the audit stream.
 
-Custom slog handlers that wrap the audit logger to inject additional fields are not supported — see the following JSON-handler requirement.
+Agent Mesh does not support custom slog handlers that wrap the audit logger to inject additional fields. Agent Mesh adds the `trace_id` and `span_id` fields itself, without a custom handler. For more information, see [JSON-Handler Requirement](#json-handler-requirement).
 
 ## The `seq` Counter
 
 Every audit event carries a `seq` field — a per-process, strictly-monotonic, post-increment counter starting at `1`. Within a single process, `seq` gives you a total ordering even when two events share a wall-clock timestamp.
 
-Across processes the counter resets at startup and is independent per process, so cross-process ordering still relies on the slog `time` field plus your aggregator's clock-skew handling. For a multi-pod deployment where you need a single timeline, sort first by `time`, then by `(component, seq)`.
+Every audit event also carries a `processID` field, a random identifier chosen when the process starts. The counter resets at startup and is independent per process, so the pair `(processID, seq)` identifies one event across replicas and restarts. Ordering across processes still relies on the slog `time` field plus your aggregator's clock-skew handling. For a multi-pod deployment where you need a single timeline, sort first by `time`, then by `(processID, seq)`.
 
 ## JSON-Handler Requirement
 
@@ -102,7 +106,7 @@ Retention and immutability are properties of the aggregator, not the runtime. Au
 
 ## Stable Reason Codes
 
-Authentication-event failures carry stable, short reason codes so log queries and alerts stay robust across releases. The HTTP-layer codes are:
+Authentication-event failures carry stable, short reason codes so log queries and alerts keep working across releases. The HTTP-layer codes are:
 
 | Reason | Emitted when |
 |---|---|
@@ -120,12 +124,6 @@ Authentication-event failures carry stable, short reason codes so log queries an
 
 The agent task loop emits its own authentication-failure records with a different reason set, sourced from the authenticator's error message — common values include a missing authentication token, a task-ID binding mismatch, and a call-depth-exceeded rejection. The task-loop reasons are taken directly from the underlying error string and are not as stable as the HTTP-layer codes, so alert on the HTTP codes first.
 
-## Connector Audit Channels
-
-The email connector ships its own audit channel. It uses the same slog pipe with a different schema: every send emits an `email_sent` (`INFO`), `email_blocked` (`WARN`), or `email_failed` (`WARN`) record. These records are tagged `logger_name=email_connector`, not `logger_name=audit`, so they do not appear in `logger_name=audit` queries. When you alert on outbound-mail compliance (volume thresholds, blocked-recipient patterns), match on the connector's `logger_name` tag and the `result` field.
-
-The email-audit channel carries **metadata only** — never the message body or the HTML / plain payload that was sent, and not the recipient addresses or the subject line. Each record carries the connector ID, the agent name, the invoking `userID`, the session, a `recipientCount`, a `hasHTML` flag, the attachment count, a `result` classification, and the send duration; failures add an error type and message. The `result` classification is one of `sent`, `rejected`, `throttled`, or `error` — both `rejected` and `throttled` map to the `email_blocked` record.
-
 ## Compliance Posture
 
 The audit pipeline is designed to give you the records a compliance review typically asks for — *who* attempted *what*, *when*, and whether it was allowed — without leaking the bodies that would broaden the data-classification scope.
@@ -133,7 +131,7 @@ The audit pipeline is designed to give you the records a compliance review typic
 What you get:
 
 - **Who-did-what records.** Every authenticated request emits an authentication event; every RBAC decision emits a tool, agent, or control-plane access event; every tool invocation emits a tool-execution event. The bounded schema means a SOC 2 access review or a GDPR access request can be answered by querying `userID`.
-- **Stable identifiers.** The `taskID` and `sessionID` fields let you correlate audit records with operational logs across the Entrypoint Executor, the Agent-Workflow Executor, the Secure Tool Runtime, and tool boundaries. The `traceID` that operational logs carry end-to-end is not in the audit schema — correlate through `taskID` instead.
+- **Stable identifiers.** The `taskID` and `sessionID` fields let you correlate audit records with operational logs across the Entrypoint Executor, the Agent-Workflow Executor, the Secure Tool Runtime, and tool boundaries. The `traceID` that operational logs carry end-to-end is not in the audit schema, so correlate through `taskID` instead. With tracing enabled, some audit records also carry the OpenTelemetry `trace_id`, which is the `traceID` value without hyphens.
 - **No PII leakage in tool arguments.** The schema excludes tool arguments and LLM bodies, so a tool call against a customer-PII system (a CRM, a support-ticket system, HR records) emits an audit record naming the tool and the user — not the content of the call.
 
 What is left to your control:

@@ -3,6 +3,8 @@ published: true
 title: Built-In Tools
 description: Reference catalog of the tools an agent in Solace Agent Mesh can attach without writing any code, covering the group each tool belongs to, its parameters, what it returns, and any scope or availability requirement.
 sidebar_position: 1050
+type: reference
+tags: [product:agent-mesh]
 ---
 
 # Built-In Tools
@@ -27,7 +29,9 @@ Attach tools by selecting a toolset in the agent editor's **Toolsets** picker, o
 | Time Tools | `builtin_time_tools` | `get_current_time` |
 | Web Request Tools | `builtin_web_request_tools` | `web_request`, `web_search_google` |
 
-Two additional group names are valid in YAML: `builtin_code_execution` (for `execute_python_code`) and `builtin_volume_tools` (for the 11 `volume_*` tools).
+After Google shuts down the Custom Search JSON API on January 1, 2027, the `web_search_google` tool cannot return results, and the `deep_research` tool cannot search unless the agent has a Web Search connector. For more information, see [`web_search_google`](#web_search_google) and [`deep_research`](#deep_research).
+
+The `builtin_code_execution` group name (for `execute_python_code`) is also valid in YAML.
 
 ## YAML-Only Tools
 
@@ -35,7 +39,7 @@ These tools do not appear in the toolset picker. Attach them by listing the indi
 
 | Tool | YAML group | Scope |
 |---|---|---|
-| `notify_user` | `notification_tools` | `notify:send` |
+| `notify_user` | `notification_tools` | `notify:*:send` |
 | `schedule_task` | `scheduling_tools` | None |
 | `list_scheduled_tasks` | `scheduling_tools` | None |
 | `update_scheduled_task` | `scheduling_tools` | None |
@@ -43,6 +47,8 @@ These tools do not appear in the toolset picker. Attach them by listing the indi
 | `set_scheduled_task_enabled` | `scheduling_tools` | None |
 | `index_search` | None | None |
 | `select_voice` | None | None |
+| `text_to_speech` | None | None |
+| `multi_speaker_text_to_speech` | None | None |
 | `transcribe_audio` | None | None |
 
 ## Artifact Management
@@ -88,7 +94,7 @@ Notes: version-specific deletion is not supported; the tool deletes all versions
 
 ### `append_to_artifact`
 
-Appends a chunk to an existing artifact by loading its latest version, appending, and saving the result as a new version. Preserves the original MIME type.
+Appends a chunk to an artifact by loading its latest version, appending, and saving the result as a new version. Preserves the original MIME type. If the artifact does not exist, the tool creates it from the chunk as its first version, using the `mime_type` you supply. A filename that pins a version, such as `report.csv:3`, must name a version that exists.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
@@ -105,13 +111,13 @@ Runs literal or regex search-and-replace on an artifact's text content. Supports
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `filename` | string | Yes | Artifact filename, with optional `:version` suffix. |
-| `search_expression` | string | No | Pattern to search for in single-replacement mode. |
+| `search_expression` | string | No | Pattern to search for in single-replacement mode. A regular expression uses Go RE2 syntax, which does not support lookahead, lookbehind, or backreferences. |
 | `replace_expression` | string | No | Replacement text. Use `$1`, `$2` for capture groups, and `$$` for a literal dollar sign. |
 | `is_regexp` | boolean | No | Treat `search_expression` as a regular expression. |
-| `regexp_flags` | string | No | Regex flags: `g` (global), `i` (case-insensitive), `m` (multiline), `s` (dotall). |
+| `regexp_flags` | string | No | Regex flags: `g` (global), `i` (case-insensitive), `m` (multiline), `s` (dotall). Without `g`, only the first regex match is replaced. |
 | `new_filename` | string | No | Save the result under this new filename instead of updating the original. |
 | `new_description` | string | No | Description for the output artifact. |
-| `replacements` | array | No | Batch mode. Array of `{search, replace, is_regexp, regexp_flags}` applied in order. Cannot combine with `search_expression`. |
+| `replacements` | array | No | Batch mode. Array of `{search, replace, is_regexp, regexp_flags}` applied in order. Every match of each entry is replaced, with or without `g`. Cannot combine with `search_expression`. |
 
 Returns: match and replacement counts and the saved output artifact. Batch mode adds a per-operation status list.
 
@@ -121,7 +127,7 @@ Searches artifact content for lines matching a regular expression.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `pattern` | string | Yes | Regular expression to search for. |
+| `pattern` | string | Yes | Regular expression to search for, in Go RE2 syntax, which does not support lookahead, lookbehind, or backreferences. |
 | `filename` | string | No | Artifact to search. Omit to search every artifact in the session. |
 | `version` | integer | No | Specific version. Latest if omitted. |
 
@@ -170,7 +176,7 @@ Notes: interactive agents only; do not attach to autonomous or workflow agents. 
 
 ### `convert_file_to_markdown`
 
-Converts a file artifact into a Markdown artifact. Accepts DOCX, XLSX, PPTX, EPUB, Jupyter notebooks (`.ipynb`), HTML, CSV, and plain text; JSON, XML, YAML, and Markdown pass through unchanged. PDF input goes to `convert_pdf_to_markdown` (layout-aware extraction into a Markdown artifact) or `pdf_extract_text` (per-page text carrying physical page numbers); calling this tool with a PDF returns an error. Images and audio are not chained in; use `describe_image`, `describe_audio`, or `transcribe_audio` instead. Does not recurse into ZIP archives. `pdf_ops` is unrelated (PDF-to-PDF, not Markdown conversion).
+Converts a file artifact into a Markdown artifact. Accepts DOCX, XLSX, PPTX, EPUB, Jupyter notebooks (`.ipynb`), HTML, CSV, and plain text; JSON, XML, YAML, and Markdown pass through unchanged. PDF input goes to `convert_pdf_to_markdown` (layout-aware extraction into a Markdown artifact) or `pdf_extract_text` (per-page text carrying physical page numbers); calling this tool with a PDF returns an error. Images and audio are not chained in; use `describe_image`, `describe_audio`, or `transcribe_audio` instead. For PPTX input, each slide's speaker notes appear under a `### Notes` heading after the slide's text. Does not recurse into ZIP archives. `pdf_ops` is unrelated (PDF-to-PDF, not Markdown conversion).
 
 | Name | Type | Required | Description |
 |---|---|---|---|
@@ -228,7 +234,7 @@ Of the two PDF text routes, only `pdf_extract_text` runs in the desktop bundle: 
 
 ## Image and Audio
 
-Generate, edit, describe, and transcribe images and audio. `select_voice` and `transcribe_audio` are not part of any built-in toolset; list them by name under `tools:` in agent YAML to attach them (see [YAML-Only Tools](#yaml-only-tools)).
+Generate, edit, and describe images; describe and transcribe audio; and generate speech. The `select_voice`, `text_to_speech`, `multi_speaker_text_to_speech`, and `transcribe_audio` tools are not part of any built-in toolset; list them by name under `tools:` in agent YAML to attach them (see [YAML-Only Tools](#yaml-only-tools)).
 
 ### `create_image_from_description`
 
@@ -241,7 +247,7 @@ Generates an image from a text description using a configured OpenAI-compatible 
 
 Returns: a PNG artifact plus generation metadata (`source_prompt`, `generation_model`, `generation_tool`, `description`, `request_timestamp`).
 
-Notes: requires `tool_config` with `model`, `api_key`, and `api_base` for the OpenAI-compatible endpoint (optional `extra_params` merged into the request).
+Notes: set `model` in `tool_config` to a model alias, such as `image_gen`, to generate the image through that model configuration. Agent Mesh then checks the call against budgets and records it at that model configuration's price. Agent Mesh does not record a call to a provider that bills images individually and reports no token counts. If `model` names a provider's model instead, the tool calls the OpenAI-compatible API in `api_base` directly with `api_key`. Agent Mesh refuses this direct API call while a budget is spent, but does not record it. The tool merges optional `extra_params` into the request.
 
 ### `describe_image`
 
@@ -254,7 +260,7 @@ Describes an image artifact using the agent's configured multimodal large langua
 
 Returns: the textual description plus the filename and version analyzed.
 
-Notes: requires a multimodal LLM. Supported formats: PNG, JPEG, WEBP, GIF.
+Notes: requires a multimodal LLM. The tool uses the agent's model unless `model` in `tool_config` names a model alias, in which case it uses that model configuration. The tool ignores a `model` value that names no model alias. Supported formats: PNG, JPEG, WEBP, GIF.
 
 ### `describe_audio`
 
@@ -267,7 +273,7 @@ Describes an audio recording using a multimodal model.
 
 Returns: the textual description plus the filename and version analyzed.
 
-Notes: requires a multimodal LLM. Supported formats: WAV, MP3.
+Notes: requires a multimodal LLM. The tool uses the agent's model unless `model` in `tool_config` names a model alias, in which case it uses that model configuration. The tool ignores a `model` value that names no model alias. Supported formats: WAV, MP3.
 
 ### `edit_image_with_gemini`
 
@@ -282,7 +288,7 @@ Edits an existing image based on a text prompt using Google Gemini image generat
 
 Returns: the edited image as a JPEG artifact plus metadata linking it to the original. Always writes JPEG output regardless of input format or requested extension.
 
-Notes: requires `tool_config` with `gemini_api_key` and `gemini_api_base` (optional `model` and `pro_model` override the defaults).
+Notes: set `model` and `pro_model` in `tool_config` to model aliases to edit images through those model configurations. Agent Mesh then checks each call against budgets and records it at the model configuration's price. Agent Mesh does not record a call to a provider that bills images individually and reports no token counts. If they name Gemini models instead, including their defaults `gemini-3.1-flash-image-preview` and `gemini-3-pro-image-preview`, the tool calls the Gemini API directly with `gemini_api_key` and `gemini_api_base`. Agent Mesh refuses these direct Gemini API calls while a budget is spent, but does not record them.
 
 ### `generate_image_with_gemini`
 
@@ -296,7 +302,7 @@ Generates an image from a text description using Google Gemini image generation 
 
 Returns: a PNG artifact plus metadata (`source_prompt`, `generation_model`, `generation_tool`, `used_pro_model`, `original_requested_filename`, `request_timestamp`).
 
-Notes: requires `tool_config` with `gemini_api_key` and `gemini_api_base`.
+Notes: set `model` and `pro_model` in `tool_config` to model aliases to generate images through those model configurations. Agent Mesh then checks each call against budgets and records it at the model configuration's price. Agent Mesh does not record a call to a provider that bills images individually and reports no token counts. If they name Gemini models instead, including their defaults `gemini-3.1-flash-image-preview` and `gemini-3-pro-image-preview`, the tool calls the Gemini API directly with `gemini_api_key` and `gemini_api_base`. Agent Mesh refuses these direct Gemini API calls while a budget is spent, but does not record them.
 
 ### `select_voice`
 
@@ -310,6 +316,38 @@ Selects a suitable voice name given optional gender and tone constraints. Pass t
 
 Returns: the selected `voice_name`.
 
+### `text_to_speech`
+
+Generates an MP3 audio artifact from text using Gemini text-to-speech by default, in one voice chosen by name or by gender and tone.
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `text` | string | Yes | Text to convert to speech. |
+| `voice_name` | string | No | Voice name, such as `Kore` or `Puck`. Overrides `gender` and `tone`. |
+| `gender` | string | No | Voice gender: `male`, `female`, or `neutral`. Used when `voice_name` is not set. |
+| `tone` | string | No | Tone preference, such as `friendly` or `professional`. Used when `voice_name` is not set. |
+| `language` | string | No | Language code, such as `fr-FR`, or a language name, such as `french`. Defaults to `en-US`. |
+| `output_filename` | string | No | Filename for the output MP3 artifact. |
+
+Returns: an MP3 artifact plus the voice and language used.
+
+Notes: runs in the Secure Tool Runtime and requires FFmpeg. The `voice_name` and `language` keys in `tool_config` set the default voice and language. Set `model` in `tool_config` to a model alias to generate the speech through that model configuration. Agent Mesh then checks the call against budgets and records it at that model configuration's price, whether an agent or a workflow tool node runs the tool. Agent Mesh does not record a call to a provider that bills speech by the character and reports no token counts. If `model` names a Gemini model instead, including the default `gemini-2.5-flash-preview-tts`, the tool calls the Gemini API directly with `gemini_api_key` and `gemini_api_base`. Agent Mesh still refuses that direct call while a budget is spent, but does not record it.
+
+### `multi_speaker_text_to_speech`
+
+Generates one MP3 audio artifact from a conversation script with several speakers, each in their own voice, using Gemini text-to-speech by default.
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `conversation_text` | string | Yes | Script with speaker labels, such as `Speaker1: Hello` on one line and `Speaker2: Hi there` on the next. |
+| `speaker_configs` | array | No | One entry per speaker. Each entry has a `name` that matches a speaker label in the script, and either a `voice` or a `gender` and `tone`. Defaults to `default_speakers` in `tool_config`. |
+| `language` | string | No | Language code, such as `fr-FR`, or a language name, such as `french`. Defaults to `en-US`. |
+| `output_filename` | string | No | Filename for the output MP3 artifact. |
+
+Returns: an MP3 artifact plus the speakers and language used.
+
+Notes: runs in the Secure Tool Runtime and requires FFmpeg. The tool reads `model`, `gemini_api_key`, and `gemini_api_base` in `tool_config` the same way as [`text_to_speech`](#text_to_speech), and Agent Mesh checks and records its calls the same way.
+
 ### `transcribe_audio`
 
 Transcribes an audio recording and saves the transcription as a text artifact.
@@ -322,7 +360,7 @@ Transcribes an audio recording and saves the transcription as a text artifact.
 
 Returns: the transcription text artifact plus word count and character count.
 
-Notes: requires `tool_config` with `model`, `api_key`, and `api_base` for an OpenAI-compatible transcription endpoint. Supported formats: WAV, MP3.
+Notes: set `model` in `tool_config` to a model alias to transcribe through that model configuration. Agent Mesh then checks the call against budgets and records it at that model configuration's price. Agent Mesh does not record a call to a provider that bills transcription by the second and reports no token counts. If `model` names a provider's model instead, the tool calls the OpenAI-compatible transcription API in `api_base` directly with `api_key`. Agent Mesh refuses this direct API call while a budget is spent, but does not record it. Supported formats: WAV, MP3.
 
 ## Web and Research
 
@@ -360,6 +398,10 @@ Returns: search results with citation IDs the agent's response can reference. Im
 
 Notes: requires `tool_config` with `google_search_api_key`, `google_cse_id`, and `api_base`. No public-endpoint fallback; missing any of the three errors out.
 
+:::warning
+Google shuts down the Custom Search JSON API on January 1, 2027. After that date, `web_search_google` cannot return results. To replace `web_search_google`, assign a Web Search connector to the agent and exclude `web_search_google` from each toolset that contains it. For more information, see [Replacing Google Custom Search (Early Access)](../building/connectors/web-search/migrate-from-google.md).
+:::
+
 ### `deep_research`
 
 Runs deep, iterative research on a topic using web search and LLM analysis. Produces a research report with citations. A run takes about 5-10 minutes depending on depth.
@@ -371,12 +413,20 @@ Runs deep, iterative research on a topic using web search and LLM analysis. Prod
 | `max_iterations` | integer | No | Override the maximum number of research iterations. |
 | `max_runtime_minutes` | integer | No | Maximum runtime, 1-10 minutes. Takes precedence when both minutes and seconds are set. |
 | `max_runtime_seconds` | integer | No | Maximum runtime, 60-600 seconds. |
-| `sources` | array of string | No | Sources to search: `web`, `kb`. Web requires Google Custom Search credentials. |
+| `sources` | array of string | No | Sources to search: `web`, `kb`. The `web` source searches through the agent's Web Search connector, or through Google Custom Search if the agent has no Web Search connector. |
 | `kb_ids` | array of string | No | Specific knowledge base IDs to search when `kb` is in `sources`. |
 
 Returns: a research report artifact with inline citations, plus progress and status events streamed while the run is in flight.
 
-Notes: long-running tool. An interactive plan-verification step lets the user approve or amend the plan before the run starts; set `interactive_plan_verification: false` in `tool_config` to disable it.
+Notes: long-running tool. An interactive plan-verification step lets the user start, edit, or cancel the plan before the run starts; set `interactive_plan_verification: false` in `tool_config` to disable it.
+
+When the agent has a Web Search connector, `deep_research` searches through the connector's provider and its **API Key**, **API Base URL**, and **Safe Search** settings, and ignores the Google Custom Search keys in `tool_config`. If the agent has several Web Search connectors, the tool uses the connector with the earliest **Created** time. The tool runs in the Agent-Workflow Executor, which must have outbound HTTPS access to the provider. For more information, including how safe search combines with `tool_config` and how to control which connector the tool uses, see [Deep Research with a Web Search Connector](../building/connectors/web-search/migrate-from-google.md#deep-research-with-a-web-search-connector).
+
+Without a Web Search connector, the tool searches through Google Custom Search with the `google_search_api_key`, `google_cse_id`, and `api_base` keys in `tool_config`.
+
+:::warning
+Google shuts down the Custom Search JSON API on January 1, 2027. After that date, `deep_research` cannot search through Google Custom Search. To keep it working, assign a Web Search connector to the agent. For more information, see [Replacing Google Custom Search (Early Access)](../building/connectors/web-search/migrate-from-google.md).
+:::
 
 ## Data Analysis
 
@@ -384,12 +434,12 @@ Load, query, transform, and merge structured data.
 
 ### `query_data_with_sql`
 
-Executes SQL queries against data artifacts (CSV, JSON, YAML, SQLite) loaded as tables in an in-memory SQLite database.
+Runs a read-only SQL query against data artifacts (CSV, JSON, YAML, SQLite) loaded as tables in an in-memory SQLite database.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `input_files` | object | Yes | Mapping of table name to artifact filename. Filenames may include a `:version` suffix. |
-| `sql_query` | string | Yes | SQL query to execute. |
+| `sql_query` | string | Yes | A single read-only `SELECT` statement to run against the loaded tables. |
 | `jmespath_transforms` | object | No | Mapping of table name to a JMESPath expression that reshapes the artifact after parsing and before load. Not supported for SQLite artifacts. |
 | `output_filename` | string | No | Base name for the output artifact. Extension is added automatically. |
 | `result_description` | string | No | Description for the result artifact's metadata. |
@@ -397,7 +447,14 @@ Executes SQL queries against data artifacts (CSV, JSON, YAML, SQLite) loaded as 
 
 Returns: the query results saved as a CSV or JSON artifact.
 
-Notes: rejects queries that combine `JOIN` with a bare aggregate (`SUM`, `AVG`, `COUNT`) and `GROUP BY` at the same level; pre-aggregate each table in a CTE first. The response also includes `result_preview`, which holds the first rows of the result (at most 50 rows and 2,048 bytes), and `result_truncated`, which is `true` when the preview omits rows. A single row larger than the byte limit is still returned whole and marked as truncated. To change the preview limits, set `max_result_preview_rows` or `max_result_preview_bytes` in the tool's `tool_config`. If a workflow passes `result_preview` to a later node, for example as the `items` of a map node, raise `max_result_preview_bytes` so that the node receives every row; for results over 50 rows, also raise `max_result_preview_rows`. A query fails if its full result exceeds `max_result_bytes` in `tool_config` (default 256 MiB). On an agent, set these keys on the first `tools` entry that includes the tool, such as the `data_analysis` `builtin-group` entry; a later entry for the same tool has its `tool_config` ignored.
+Notes: the tool accepts a single read-only `SELECT` statement, which can start with a `WITH` clause, so that a query can read only the data loaded from `input_files`. The tool rejects other input without running it and returns the error `Only a single read-only SELECT statement is allowed.` The tool rejects these kinds of input:
+
+- Input that contains more than one statement.
+- Any statement other than `SELECT`, including statements that attach a database (`ATTACH`), change database settings (`PRAGMA`), or modify data (`INSERT`, `UPDATE`, `DELETE`, or `DROP`).
+- A `SELECT` statement that reads an internal SQLite table other than the schema table (`sqlite_master`).
+- A `SELECT` statement that calls a function outside the SQLite core, aggregate, window, math, JSON, and date and time functions.
+
+The tool also rejects queries that combine `JOIN` with a bare aggregate (`SUM`, `AVG`, `COUNT`) and `GROUP BY` at the same level; pre-aggregate each table in a CTE first. When a query fails, the error lists the columns of each loaded table and, for a misspelled column name, suggests the closest match. The response also includes `result_preview`, which holds the first rows of the result (at most 50 rows and 2,048 bytes), and `result_truncated`, which is `true` when the preview omits rows. A single row larger than the byte limit is still returned whole and marked as truncated. To change the preview limits, set `max_result_preview_rows` or `max_result_preview_bytes` in the tool's `tool_config`. If a workflow passes `result_preview` to a later node, for example as the `items` of a map node, raise `max_result_preview_bytes` so that the node receives every row; for results over 50 rows, also raise `max_result_preview_rows`. A query fails if its full result exceeds `max_result_bytes` in `tool_config` (default 256 MiB). On an agent, set these keys on the first `tools` entry that includes the tool, such as the `data_analysis` `builtin-group` entry; a later entry for the same tool has its `tool_config` ignored.
 
 ### `create_sqlite_db`
 
@@ -497,7 +554,15 @@ Creates a PowerPoint (`.pptx`) presentation from a slide-spec artifact you have 
 
 Returns: a `.pptx` artifact.
 
-Notes: a template profile in `tool_config` applies its colors, fonts, logos, and footer automatically.
+Notes: the deck's look comes from a template profile, which applies its colors, fonts, footer, and any logo or decorations automatically. Set it per agent with `template_profile` in the tool's `tool_config`:
+
+- `neutral` (the default): the styled layouts in the standard Office colors and fonts, with no logo.
+- `solace_2025`: the Solace brand, with the Solace logo and decorations.
+- `none`: plain slides with no profile styling.
+
+`template_profile_path` loads a profile JSON file from the runtime host instead. Profile names are not case sensitive. If `template_profile` matches no built-in profile, or if the tool cannot load the file at `template_profile_path`, the tool returns an error instead of producing a deck.
+
+To change the default for every agent that does not set its own in a Kubernetes deployment, set the `SAM_PPTX_TEMPLATE_PROFILE` environment variable under the `environmentVariables` value of the Helm chart. The Helm chart starts the Agent-Workflow Executor with the base configuration file from its container image, and the Agent-Workflow Executor reads the variable from that file. The variable has no effect in the desktop bundle or in any `sam run`; there, set `template_profile` on each agent instead. A PowerPoint tool node in a workflow does not read this variable either; set `template_profile` in the node's tool configuration instead. For more information, see [Environment Variables](./env-vars.md).
 
 ### `pdf_ops`
 
@@ -542,6 +607,7 @@ Renders a styled HTML artifact to a high-fidelity PDF using headless Chromium. S
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `input_document` | artifact | Yes | HTML artifact to render. Save the complete HTML document as an artifact first, then pass its filename. |
+| `images` | array of artifact | No | Saved image artifacts the HTML shows. The tool places each image next to the HTML under its filename, so the HTML references the image with that filename as the `src`. |
 | `output_filename` | string | No | Defaults to the input basename with `.pdf`. |
 | `page_size` | string | No | `letter` (default), `legal`, `tabloid`, `a3`, `a4`, or `a5`. |
 | `orientation` | string | No | `portrait` (default) or `landscape`. |
@@ -551,7 +617,7 @@ Renders a styled HTML artifact to a high-fidelity PDF using headless Chromium. S
 
 Returns: a PDF artifact.
 
-Notes: embed images and fonts as `data:` URIs or reference absolute `https://` URLs so the renderer can reach them.
+Notes: to show a saved image, list it in `images` and use its filename as the `src`. Any other image or font must be a `data:` URI or an absolute `https://` URL so the renderer can reach it.
 
 ### `mermaid_diagram_generator`
 
@@ -571,12 +637,14 @@ Executes FFmpeg commands for audio or video processing: convert, resize, trim, m
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `command` | string | Yes | FFmpeg arguments (without the `ffmpeg` prefix). Use `{input[N]}`, `{output}`, and `{output_dir}` placeholders. |
+| `command` | string | Yes | FFmpeg arguments (without the `ffmpeg` prefix). Use `{input[N]}`, `{output}`, and `{output_dir}` placeholders. Wrap any argument that contains `;`, `&`, `\|`, `<`, or `>` in single or double quotation marks. The tool does not run the command through a shell, so it rejects these characters when they are unquoted. Do not include redirection and pipes such as `2>&1`, `> file`, or `\| cmd`. If you quote them, the tool passes them to the binary as literal arguments. |
 | `input_files` | array of artifact | Yes | Input media artifacts. Send an empty array for commands that generate media from scratch. |
-| `output_filename` | string | Yes | Filename for the output. The extension determines the container format. |
+| `output_filename` | string | Yes | Filename for the output, without a directory. The extension determines the container format. |
 | `timeout_seconds` | integer | No | Maximum execution time. Default 300. |
 
 Returns: the output media as one or more artifacts.
+
+Notes: the tool rejects URLs, network protocols such as `http:`, `tcp:`, `udp:`, `rtmp:`, `pipe:`, and `fd:`, absolute and home-directory paths, and arguments that contain a `..` path segment. Playlist and manifest inputs (streaming index files such as `.m3u8`, `.m3u`, `.mpd`, and `.sdp`) are not accepted, nor is `-f` with the `hls`, `applehttp`, `dash`, `sdp`, `rtp`, or `rtsp` format for an input. The tool also rejects `-f` with capture devices such as `avfoundation`, `dshow`, `gdigrab`, `x11grab`, `v4l2`, `alsa`, and `pulse` for an input, because they record the host's screen, camera, or microphone. The `-filter_script`, `-filter_complex_script`, `-protocol_whitelist`, `-protocol_blacklist`, and `-dump_attachment` options, options written as `-/option`, and the `frei0r`, `ladspa`, `lv2`, `zmq`, `azmq`, `sendcmd`, and `asendcmd` filters are also blocked. A concat list (a text file that lists the inputs to join) must be passed as `{input[N]}`, can refer to other input artifacts only by filename, and cannot use the `option` directive. Inputs keep their filenames, and FFmpeg runs in the directory that holds them, so a filter can name an input directly. When two inputs share a filename, ignoring case, the tool prefixes the later one with its index, for example `2_clip.mp4`, and the result names the renamed input. To process media at a URL, first download it with `web_request`, then pass the resulting artifact in `input_files`.
 
 ### `ffprobe`
 
@@ -585,10 +653,12 @@ Inspects media file metadata using FFprobe: codecs, resolution, duration, bitrat
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `input_file` | artifact | Yes | Media artifact to inspect. |
-| `command` | string | No | Additional FFprobe arguments. Defaults to full format and stream information as JSON. |
+| `command` | string | No | Additional FFprobe arguments. Defaults to full format and stream information as JSON. Wrap any argument that contains `;`, `&`, `\|`, `<`, or `>` in single or double quotation marks. The tool does not run the command through a shell, so it rejects these characters when they are unquoted. Do not include redirection and pipes such as `2>&1`, `> file`, or `\| cmd`. If you quote them, the tool passes them to the binary as literal arguments. |
 | `timeout_seconds` | integer | No | Maximum execution time. Default 30. |
 
 Returns: the FFprobe JSON output as inline data.
+
+Notes: the restrictions listed for `ffmpeg` also apply to `command` and `input_file`.
 
 ### `image_magick`
 
@@ -596,16 +666,18 @@ Executes ImageMagick commands for image manipulation: resize, crop, convert, com
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `command` | string | Yes | ImageMagick command arguments (without the binary name). Use `{input[N]}`, `{output}`, and `{output_dir}` placeholders. |
-| `input_images` | array of artifact | Yes | Input image artifacts. Send an empty array for commands that create images from scratch. |
-| `output_filename` | string | Yes | Filename for the output. Use a pattern such as `frame_%04d.png` for multi-file output. |
+| `command` | string | Yes | ImageMagick command arguments (without the binary name). Use `{input[N]}`, `{output}`, and `{output_dir}` placeholders. Wrap any argument that contains `;`, `&`, `\|`, `<`, or `>` in single or double quotation marks. The tool does not run the command through a shell, so it rejects these characters when they are unquoted. Do not include redirection and pipes such as `2>&1`, `> file`, or `\| cmd`. If you quote them, the tool passes them to the binary as literal arguments. Reference files only through the placeholders. |
+| `input_images` | array of artifact | Yes | Input image artifacts. Send an empty array for commands that create images from scratch. The tool rejects `.mvg` and `.msl` artifacts. To process an image at a URL, first download it with `web_request`, then pass the resulting artifact in this parameter. |
+| `output_filename` | string | Yes | Filename for the output, without a directory. Use a pattern such as `frame_%04d.png` for multi-file output. |
 | `timeout_seconds` | integer | No | Maximum execution time. Default 60. |
 
 Returns: the output images as artifacts plus the binary actually used (`magick` under ImageMagick 7 or `convert` under ImageMagick 6).
 
-## Code Execution and Volumes
+Notes: the tool rejects arguments that start with `/`, `~`, `@`, or `\|`, and arguments that contain a `..` path segment. It also rejects the `-script` option and input prefixes that reach the network or run ImageMagick scripts, such as `https:`, `url:`, `inline:`, `msl:`, and `mvg:`. It accepts `text:` only when the argument reads an input, for example `text:{input[0]}`. Text for `-annotate`, `label:`, and `caption:` can contain URLs, slashes, and colons. ImageMagick also runs under a security policy that limits file reads and writes, other than fonts, to the tool's working directory. On Windows, the tool first checks that ImageMagick accepts the file read and write limits. If ImageMagick refuses them, the tool logs the warning `imagemagick path policy disabled` once for each process and runs without the file limit. On other hosts, a call fails if ImageMagick refuses the limits.
 
-Sandboxed Python execution and filesystem tools that operate against a mounted volume.
+## Code Execution
+
+Sandboxed Python execution.
 
 ### `execute_python_code`
 
@@ -616,148 +688,9 @@ Runs arbitrary Python in a sandbox for any computation: calculations, data gener
 | `python_code` | string | Yes | Python source to execute. |
 | `input_artifacts` | array of string | No | Filenames to stage into the sandbox as `INPUT_ARTIFACTS[<name>]`. Omit when the code reads no artifacts. |
 
-Returns: captured stdout plus any artifacts the code creates via the `save_artifact(...)` helper.
+Returns: captured output, any artifacts the code creates with the `save_artifact(...)` helper, and the files the code writes directly in its working directory, such as `top.csv` from `df.to_csv("top.csv")`. If the code raises an exception, the tool returns the error and any output that the code printed before it, but no artifacts.
 
-Notes: the sandbox has no network access. For anything requiring external HTTP, use `web_request` or a connector instead.
-
-The remaining tools in this section all operate against a workspace volume mounted into the Secure Tool Runtime sandbox. Every path is resolved relative to the volume root; paths cannot escape via `..` or symlinks.
-
-### `volume_read`
-
-Reads a file from the workspace volume. Returns the contents as text.
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `path` | string | Yes | Path within the workspace volume. |
-| `start_line` | integer | No | 1-based inclusive start line. |
-| `end_line` | integer | No | 1-based inclusive end line. |
-
-Returns: the file contents, capped at 256 KiB with a truncation marker if longer.
-
-### `volume_list`
-
-Lists entries in a directory in the workspace volume as `<kind> <size> <modtime> <name>`.
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `path` | string | No | Directory path within the workspace volume. Defaults to the volume root. |
-| `recursive` | boolean | No | Recurse into subdirectories. |
-| `glob` | string | No | Optional filter pattern. |
-| `max_entries` | integer | No | Cap on entries returned. Default 1000. |
-
-Returns: one entry per line in the shape described above.
-
-### `volume_glob`
-
-Finds files matching a pattern under the workspace volume. Supports `*`, `**`, `?`, and character classes.
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `pattern` | string | Yes | Glob pattern. |
-| `root` | string | No | Subdirectory to search under. Defaults to the volume root. |
-| `max_entries` | integer | No | Cap on matches returned. Default 1000. |
-
-Returns: the matched paths sorted lexicographically.
-
-### `volume_grep`
-
-Searches file contents under the workspace volume using a Go regular expression.
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `pattern` | string | Yes | Regular expression to search for. |
-| `path` | string | No | Directory to search under. |
-| `file_glob` | string | No | Restrict to files matching this glob. |
-| `case_sensitive` | boolean | No | Match case exactly. Defaults to `false`, which wraps the regex with `(?i)`. |
-| `output_mode` | string | No | `content` (matching lines, default), `files_with_matches`, or `count`. |
-| `context_lines` | integer | No | Lines of context around each match. |
-| `head_limit` | integer | No | Cap on returned matches. Default 100. |
-
-Returns: matches in the chosen output mode.
-
-Notes: skips `.git`, `node_modules`, `vendor`, `.venv`, and `__pycache__` by default.
-
-### `volume_stat`
-
-Returns metadata for a single path: kind, size, mode, modtime. Symlinks are reported as `link` and not followed.
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `path` | string | Yes | Path within the workspace volume. |
-
-Returns: the file metadata.
-
-### `volume_write`
-
-Creates or replaces a file under the workspace volume.
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `path` | string | Yes | Destination path within the workspace volume. |
-| `content` | string | Yes | Content to write. |
-| `overwrite` | boolean | No | Required to overwrite an existing file. |
-| `create_parents` | boolean | No | Recursively create the destination's parent directories. |
-
-Returns: confirmation of the write.
-
-### `volume_edit`
-
-In-place exact-string find and replace in a file. Matches verbatim, with no regex and no whitespace normalization. Fails without modification if `old_string` is ambiguous or absent.
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `path` | string | Yes | File to edit. |
-| `old_string` | string | Yes | Exact string to find. |
-| `new_string` | string | Yes | Replacement. |
-| `replace_all` | boolean | No | Replace every occurrence rather than the first. |
-
-Returns: the edit result.
-
-### `volume_append`
-
-Appends content to an existing file. Use `volume_write` to create new files. Refuses to write through symlinks.
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `path` | string | Yes | Existing file to append to. |
-| `content` | string | Yes | Content to append. |
-
-Returns: the append result.
-
-### `volume_delete`
-
-Deletes a file, symlink, or directory under the workspace volume. Non-empty directories require `recursive: true`. Refuses to delete the workspace root.
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `path` | string | Yes | Path within the workspace volume. |
-| `recursive` | boolean | No | Required to delete a non-empty directory. |
-
-Returns: confirmation of the deletion.
-
-### `volume_move`
-
-Renames or moves a path within the workspace volume.
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `from` | string | Yes | Source path. |
-| `to` | string | Yes | Destination path. |
-| `overwrite` | boolean | No | Required to overwrite an existing destination. |
-| `create_parents` | boolean | No | Recursively create the destination's parent directories. |
-
-Returns: confirmation of the move.
-
-### `volume_mkdir`
-
-Creates a directory under the workspace volume.
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `path` | string | Yes | Directory to create. |
-| `recursive` | boolean | No | `mkdir -p` behavior. |
-
-Returns: confirmation of creation. No-op if the directory already exists; fails if the path exists as a file or symlink.
+Notes: the sandbox has no network access. For anything requiring external HTTP, use `web_request` or a connector instead. The code runs in a new, empty working directory, so it reads input artifacts through `INPUT_ARTIFACTS` rather than by a relative path. The tool saves each file that the code writes in that directory as an artifact under the same name, up to 20 files and 50 MiB in total per call. Artifacts from `save_artifact(...)` do not count toward these limits. The tool ignores hidden files, hidden directories, and `__pycache__`. When the code writes a file with the same name as one it passed to `save_artifact(...)`, the tool keeps the `save_artifact(...)` version. The tool skips any other entry that it cannot save as a separate artifact, such as a subdirectory, a symbolic link, a file with a non-ASCII name, a file with a name that the artifact store reserves, a file whose name differs from a `save_artifact(...)` name only in letter case, or a file that exceeds the limits. The tool result reports up to 20 skipped entries, with the reason for each.
 
 ## Task, Notification, and Search
 
@@ -782,7 +715,7 @@ Returns: a `scheduled_task_id` once the event broker has accepted the request. T
 
 Notes: the scheduled invocation runs under the creator's identity and re-checks their invoke scopes when it fires.
 
-The remaining `scheduling_tools` let an agent view and manage the caller's scheduled tasks conversationally on any gateway (web, Slack, Teams, WhatsApp). They enforce ownership on the gateway (a caller sees and changes only their own tasks plus namespace-level tasks), so they declare no dedicated scope.
+The remaining `scheduling_tools` let an agent view and manage the caller's scheduled tasks conversationally on any gateway (web, Slack, Teams, Google Chat, WhatsApp). They enforce ownership on the gateway (a caller sees and changes only their own tasks plus namespace-level tasks), so they declare no dedicated scope.
 
 ### `list_scheduled_tasks`
 
@@ -825,18 +758,22 @@ Enables (resumes) or disables (pauses) a scheduled task without deleting it.
 
 ### `notify_user`
 
-Sends a fire-and-forget notification to a user through their configured channels, for example a web inbox, a webhook, or a Slack, Teams, or email connector. Unlike `ask_user_question`, this does not wait for a reply.
+Sends a fire-and-forget notification to a user through their configured channels, for example the in-app inbox, a webhook, a Slack connector, or a Slack, Microsoft Teams, or Google Chat entrypoint. Unlike `ask_user_question`, this does not wait for a reply.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `message` | string | Yes | Notification body text. |
 | `title` | string | No | Short headline shown above the message. |
-| `recipient_user_id` | string | No | User to notify. Defaults to the current user. Notifying a different user may require additional permissions. |
-| `channels` | array of string | No | Restrict delivery to these channel types, for example `["web", "webhook"]`. When omitted, uses all of the recipient's configured channels. |
+| `recipient_user_id` | string | No | User to notify. Defaults to the current user. |
+| `channels` | array of string | No | Restrict delivery to these channel types, for example `["web", "webhook"]`. The in-app inbox has the channel type `web`. When omitted, uses all of the recipient's configured channels. |
 
-Returns: the `request_id` and recipient once the event broker has accepted the request. Delivery is asynchronous.
+Returns: `status` (`accepted`), the `request_id`, and the `recipient` after the event broker accepts the request. Delivery is asynchronous. For more information about how notifications reach users, see [Configuring Notifications (Early Access)](../administering/notifications.md).
 
-Notes: requires the `notify:send` scope.
+Notes: requires the `notify:*:send` scope.
+
+:::warning
+The tool can send a notification to any user ID passed in `recipient_user_id`. The `notify:*:send_others` scope does not restrict it.
+:::
 
 ### `index_search`
 

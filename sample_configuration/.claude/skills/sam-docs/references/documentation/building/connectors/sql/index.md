@@ -1,14 +1,17 @@
 ---
+published: true
 title: SQL Connectors
 description: Configure SQL connectors so agents can query MySQL, PostgreSQL, MariaDB, Microsoft SQL Server, or Oracle databases through natural language.
 sidebar_position: 1
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # SQL Connectors
 
 SQL connectors let agents query and analyze database information using natural language. The connector converts a user's question into a SQL query, runs it against your database, and returns the result in conversational form, so users query the database through an agent without writing SQL. The connector opens a connection for each query and closes it when the query completes, handling the SQL dialect, connection protocol, and driver for each database type automatically.
 
-Agent Mesh supports the following database types, each using the same configuration form with connection parameters appropriate for that system:
+Solace Agent Mesh supports the following database types, each using the same configuration form with connection parameters appropriate for that system:
 
 - MySQL
 - PostgreSQL

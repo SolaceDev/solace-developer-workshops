@@ -1,7 +1,10 @@
 ---
+published: true
 title: Sharing Prompts
 description: "Share a saved prompt with colleagues: select Viewer or Editor access, and manage or revoke access when the prompt is no longer needed."
 sidebar_position: 653.5
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Sharing Prompts
@@ -18,7 +21,7 @@ Prompt sharing requires that your administrator has enabled the feature for your
 
 Each recipient of a shared prompt holds one of three access levels. The owner is the user who created the prompt.
 
-| Level | Insert into a chat | Save a new version | Share with others | Revoke shares |
+| Level | Insert into a chat | Edit the prompt | Share with others | Revoke shares |
 |---|---|---|---|---|
 | Viewer | Yes | No | No | No |
 | Editor | Yes | Yes | No | No |
@@ -41,7 +44,7 @@ The recipients now see the prompt in their own Prompts library, and can insert i
 A shared prompt appears in the recipient's library alongside their own prompts. The owner's identity stays attached to the prompt, so the recipient can tell it is shared rather than one of their own.
 
 - **Both Viewers and Editors** can insert the prompt into a chat using the slash-command described in [Using a Saved Prompt](./prompts.md#using-a-saved-prompt).
-- **Editors** can save new versions of the prompt. The version history records who made each change, so the owner can trace who edited what.
+- **Editors** can edit and save the prompt.
 - **Only the owner** can delete the prompt or manage its sharing.
 
 ## Manage and Revoke Shares

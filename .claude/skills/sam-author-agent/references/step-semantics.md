@@ -16,14 +16,31 @@ node types therefore has uneven resilience: the model-driven steps can get anoth
 deterministic ones cannot. Either put the retry-worthy work in an agent node with a `retry_strategy`, or
 make the tool idempotent so the whole workflow can simply be run again.
 
-## Schemas advertise more than they enforce
+## The workflow's input schema is enforced; its output schema is not
 
-A workflow's `input_schema` — the one describing what a caller passes in — is published to callers, to the
-agent card and to the visualization, and is **not checked at run time**. `required:` there is
-documentation. A missing key does not fail validation; it becomes an empty reference and fails later,
-somewhere else, which is why the error you eventually see rarely names the input you forgot.
+A workflow's `input_schema` — the one describing what a caller passes in — is checked against every run's
+input **before any node runs**. Input that does not satisfy it fails the run with `Input validation
+failed:` followed by every violated field (a missing `required:` key, a wrong type; truncated if very long)
+and, when the schema lists its fields under `properties`, the required and optional fields to send, and no
+node and no `on_exit` handler runs. A workflow with no `input_schema` is not checked.
 
-Two things this does **not** apply to:
+A caller that can only send text still works. When the workflow declares an `input_schema` and the message
+text is a JSON object, that object is the workflow input, so a chat message of
+`{"destination":"Porto","needsHotel":true}` supplies both fields. The exception: when the schema also accepts
+`{"text": "<message>"}` and the object either fails the schema or names a field the schema does not declare
+under `properties`, the message is read as `{"text": "<message>"}`, as it always was. Any other text is read
+as `{"text": "<message>"}` too. Whichever form is chosen is checked like any other input, so prose passes
+only when the schema accepts `{"text": "<message>"}`, for example when `text` is the only required field.
+Without an `input_schema`, text is always `{"text": "<message>"}`.
+
+Two limits. An `input_schema` that does not compile is not enforced; the workflow logs a warning when it
+starts, so check that a schema you wrote actually rejects bad input. And a JSON Schema `default:` is not
+applied to a missing field.
+
+The workflow's own `output_schema` is published to callers and to the visualization and is **not checked
+at run time** against what the workflow returns.
+
+Agent nodes are different again:
 
 - an **agent node's input** schema is validated by the agent receiving the call, which fails with an
   input-validation error;

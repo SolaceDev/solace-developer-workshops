@@ -3,6 +3,8 @@ published: true
 title: Building with an AI Coding Assistant (Early Access)
 description: Install the Agent Mesh authoring skills so an AI coding assistant such as OpenAI Codex CLI or Claude Code can draft, review, and fix your agents, tools, entrypoints, connectors, and declarative configuration.
 sidebar_position: 1.5
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Building with an AI Coding Assistant (Early Access)
@@ -85,4 +87,4 @@ sam ai-assistance skill install --scope user --force
 
 ## What Next?
 
-You have installed the authoring skills, and your AI coding assistant can now author for Agent Mesh. Continue with [Managing Configuration as Code (Early Access)](./declarative-config/index.md) to keep the configuration it writes as version-controlled YAML.
+You have installed the authoring skills, and your AI coding assistant can now author for Agent Mesh. Continue with [Managing Configuration as Code](./declarative-config/index.md) to keep the configuration it writes as version-controlled YAML.

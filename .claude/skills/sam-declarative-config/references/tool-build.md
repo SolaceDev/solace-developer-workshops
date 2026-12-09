@@ -220,7 +220,8 @@ match wins:
    package, its declared deps, and `sam-tool-sdk` all land in
    `python/` as an AWS-Lambda-Layer-style bundle the STR can load
    directly. The `[project.scripts]` console-script entry is dropped at
-   `dist/<os>-<arch>/python/bin/<name>`.
+   `dist/<os>-<arch>/python/bin/<name>`, with its shebang rewritten as
+   described under "Python scripts in `python/bin/`" below.
 4. **Pre-built artifact.** A non-source executable named `<name>` /
    `<name>.exe` at the source dir root with no Go/Python/script source
    alongside is bundled as-is.
@@ -254,8 +255,20 @@ When a script-based plan runs, the resolver invokes it directly via
     on the produced binary and refuses to cache one that doesn't match the
     requested target.
   - `SAM_TOOL_SDK_VERSION` — the samtoolsdk version when known.
+  - `GOFLAGS` — your own value (exported or set with `go env -w`) with
+    `-trimpath -buildvcs=false` appended, so a Go build hashes the same
+    from any checkout directory.
 - **Exec bit:** the script must be executable on Mac/Linux (`chmod +x`).
   The resolver does not chmod on your behalf.
+- **Python scripts in `python/bin/`:** after every build, including
+  a `build.sh`, each script there whose shebang names a Python
+  interpreter (pip console scripts and your own) is rewritten to
+  `#!/usr/bin/env python3`. Interpreter flags (`-u`, `-E`) and version
+  pins (`python3.12`) are dropped. Every `python/*.dist-info/direct_url.json`
+  is deleted and `RECORD` updated to match. The STR runs any
+  `#!/usr/bin/env python*` script, `python2` included, under its
+  resolved Python 3, so the bundle hashes the same from any checkout
+  directory.
 - **Exit code:** non-zero exits surface the last 50 lines of combined
   stdout/stderr in the error message.
 
@@ -300,6 +313,8 @@ where `<hash>` is computed from:
   `__pycache__`, …).
 - The build script bytes (`build.sh` + `build.bat` when present).
 - The samtoolsdk version pinned in `go.mod` / `requirements.txt`.
+- The CLI's bundle format version, so a CLI upgrade that changes what a
+  build or the bundler produces rebuilds instead of serving an older zip.
 
 Cache hits short-circuit the build step entirely. The plan output marks
 them with `[BUILD: cache-hit <os>/<arch>]`. Cache misses run the build,
@@ -399,7 +414,7 @@ If you forget BOTH signals on a field that should be optional, the
 STR rejects calls that omit it with `"Invoking <toolname>() failed as
 the following mandatory input parameters are not present:
 <field-list>"`. The quickest diagnostic is
-`sam api /api/v1/platform/toolsets/<id> --jq '[.tools[] |
+`sam api /api/v2/platform/toolsets/<id> --jq '[.data.tools[] |
 {name:.toolName, required:.parameters.required}]'` — anything that
 shouldn't be required tells you which field needs a pointer or an
 omitempty.
@@ -462,7 +477,7 @@ A `DataObject.Disposition` controls how the agent routes each one:
 
 | Disposition | Behavior |
 |---|---|
-| `DispositionAuto` *(default if unset)* | Binary content, or text larger than the agent's `tool_result_auto_artifact_threshold_bytes` (default 8192), is saved as an artifact and the LLM gets a reference. Text at or below the threshold is shown inline and also saved. `tool_result_inline_truncation_bytes` (default 102400) is the absolute inline ceiling. |
+| `DispositionAuto` *(default if unset)* | Binary content, or text larger than the agent's `tool_result_auto_artifact_threshold_bytes` (default 8192), is saved as an artifact and the LLM gets a reference. Text at or below the threshold is shown inline and also saved. `tool_result_inline_truncation_bytes` (default 65536) is the absolute inline ceiling. |
 | `DispositionArtifact` | Always save as artifact. Use for content the LLM never benefits from seeing inline (images, large blobs, anything the user-facing UI will render from storage). |
 | `DispositionInline` | Always return content directly to the LLM as a string under `inline_outputs[].content`. Use sparingly — the artifact path is almost always better. |
 | `DispositionArtifactWithPreview` | Save as artifact AND emit a short `preview` string the LLM sees alongside the reference. |
@@ -496,7 +511,7 @@ func getOrgChart(ctx context.Context, p Params, tc *sdk.ToolContext) (*sdk.Resul
         // keep it inline so it shows up directly in the tool result.
         sdk.WithData(map[string]any{"markdown": markdown}),
         // The full JSON tree can be 50+ records deep; let the framework
-        // promote it to an artifact when it crosses the auto-artifact threshold (8 KB by default).
+        // promote it to an artifact when it crosses the auto-artifact threshold (64 KB by default).
         sdk.WithDataObjects(sdk.DataObject{
             Name:        "org_chart.json",
             Content:     treeJSON,
@@ -546,10 +561,14 @@ covers:
 - Anything where one call can return 50 records and the next returns
   50 000.
 
-`WithData` for the body is a footgun: a single oversized response
-balloons every subsequent turn's prompt and silently degrades the
-agent. `DispositionAuto` keeps small responses inline (≤8 KB by
-default, after which the framework promotes to an artifact) so you
+`WithData` for the body is a footgun: a single large response is
+carried in every subsequent turn's prompt, up to the agent's
+`tool_result_inline_truncation_bytes` ceiling (64 KB by default).
+Past the ceiling the whole response is saved as a JSON artifact and
+the LLM gets a reference plus the response's small fields, so it
+must query the artifact for anything larger. `DispositionAuto` keeps
+small responses inline (≤64 KB by default, after which the framework
+promotes to an artifact) so you
 get the right behavior on both ends of the size spectrum for free.
 
 A small **summary** under `WithData` (status code, row count,
@@ -813,9 +832,13 @@ A `SandboxToolContextFacade`-typed parameter gives the tool runtime
 access:
 
 - `ctx.send_status(text)` — emit a streaming status line to the user.
-- `ctx.call_llm(system_prompt, user_prompt, temperature=)` — call back to
-  the agent's LLM (synchronous; raises `IPCError` if STR provided no IPC
-  socket for this invocation).
+- `ctx.call_llm(system_prompt, user_prompt, temperature=)` — a model call
+  through the STR on the tool model, not the agent's: `_model_alias` in the
+  tool's config, else the STR's `tool_model_alias`, else `general`
+  (synchronous; raises `IPCError` if STR provided no IPC socket for this
+  invocation or the alias doesn't resolve; only with no `_model_alias` and
+  `tool_model_alias` unset or `general` does the STR fall back to its own
+  `model` settings).
 - `await ctx.load_artifact(filename, version=, as_text=)` and
   `await ctx.list_artifacts()` are async; `ctx.save_artifact(name, content,
   ...)` is synchronous.
@@ -946,9 +969,8 @@ repackaged into the Lambda-Layer layout, the Go STR runs it unmodified.
 
 The deployed STR is almost always a different architecture from the
 author's dev machine. `sam config apply` handles this automatically for
-**both Go and Python** convention toolsets by querying
-`GET /api/v1/platform/toolsets/buildTarget` and building for the returned
-`(GOOS, GOARCH)`. The arch is a property of the deployment, so it is
+**both Go and Python** convention toolsets by asking the platform for the
+toolset build target and building for the returned `(GOOS, GOARCH)`. The arch is a property of the deployment, so it is
 **discovered, never guessed**. Resolution order:
 
 1. `SAM_TOOL_TARGET_OS` / `SAM_TOOL_TARGET_ARCH` env vars (explicit pin wins).

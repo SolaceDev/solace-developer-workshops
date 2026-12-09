@@ -3,6 +3,8 @@ published: true
 title: Amazon Bedrock Connectors
 description: Configure the Amazon Bedrock Knowledge Base connector so agents can retrieve context from your enterprise documentation for Retrieval-Augmented Generation.
 sidebar_position: 1
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Amazon Bedrock Connectors
@@ -12,7 +14,7 @@ The Amazon Bedrock Knowledge Base connector lets agents retrieve context from en
 The connector retrieves ranked results and works with any Amazon Bedrock Knowledge Base configuration, regardless of the underlying data store. Your knowledge base can hold unstructured content from many different sources.
 
 :::note
-This connector requires outbound HTTPS network access from your Agent Mesh deployment to `bedrock-agent-runtime.{region}.amazonaws.com`.
+This connector requires outbound HTTPS network access from your Solace Agent Mesh deployment to `bedrock-agent.{region}.amazonaws.com` and `bedrock-agent-runtime.{region}.amazonaws.com`.
 :::
 
 ## Prerequisites
@@ -23,20 +25,22 @@ Before you create this connector, ensure you have the following:
 - The Knowledge Base ID—the alphanumeric identifier shown on the knowledge base details page in the Amazon Bedrock console, such as `CIQYSFEKU3`
 - The AWS region where the knowledge base is deployed (for example, `us-east-1`)
 - AWS authentication, using either static credentials (an Access Key ID and Secret Access Key) or, when Agent Mesh runs on AWS infrastructure, an IAM role with knowledge base permissions
-- Outbound HTTPS connectivity from Agent Mesh to `bedrock-agent-runtime.{region}.amazonaws.com`, with firewalls and security groups permitting the traffic
-- The `bedrock:Retrieve` permission on the knowledge base, granted to whichever identity you authenticate as
+- Outbound HTTPS connectivity from Agent Mesh to `bedrock-agent.{region}.amazonaws.com` and `bedrock-agent-runtime.{region}.amazonaws.com`, with firewalls and security groups permitting the traffic
+- The `bedrock:GetKnowledgeBase` and `bedrock:Retrieve` permissions on the knowledge base, granted to whichever identity you authenticate as
 
 The minimum IAM policy is:
 
 ```json
 {
   "Effect": "Allow",
-  "Action": ["bedrock:Retrieve"],
+  "Action": ["bedrock:GetKnowledgeBase", "bedrock:Retrieve"],
   "Resource": "arn:aws:bedrock:REGION:ACCOUNT:knowledge-base/KB_ID"
 }
 ```
 
 Replace `REGION`, `ACCOUNT`, and `KB_ID` with your values.
+
+Agent Mesh calls `GetKnowledgeBase` when you save the connector, and again when an agent loads the connector's tool. Without the `bedrock:GetKnowledgeBase` permission, saving the connector fails, and Agent Mesh reports the tool as unavailable to any agent that loads it.
 
 ## Creating the Connector
 
@@ -79,7 +83,7 @@ After you create the connector, it is available to assign to agents. For informa
 
 Amazon Bedrock Knowledge Base connectors use a shared credential model. For more information, see [Configuring Connectors](../index.md).
 
-We recommend that you use IAM permissions to scope knowledge base access. Create dedicated credentials per knowledge base when different agents need different document sets, and grant only the `bedrock:Retrieve` action on the specific knowledge base ARN.
+We recommend that you use IAM permissions to scope knowledge base access. Create dedicated credentials per knowledge base when different agents need different document sets, and grant only the `bedrock:GetKnowledgeBase` and `bedrock:Retrieve` actions on the specific knowledge base ARN.
 
 ## Troubleshooting
 
@@ -87,7 +91,7 @@ You might experience issues with your connector. Try the following solutions for
 
 - **Connector fails to authenticate.** Check the following:
   - The AWS Access Key ID and Secret Access Key are correct and not expired
-  - The credentials have the `bedrock:Retrieve` permission for the knowledge base
+  - The credentials have the `bedrock:GetKnowledgeBase` and `bedrock:Retrieve` permissions for the knowledge base
   - For IAM role-based authentication, the IAM role is configured correctly and associated with the Agent Mesh deployment
   - The Account ID and Role Name are correct when using role assumption
   - The External ID matches the IAM role's trust policy for cross-account scenarios
@@ -98,7 +102,7 @@ You might experience issues with your connector. Try the following solutions for
   - The AWS credentials have permission to access knowledge bases in the specified region
 - **Network timeouts or connection errors occur.** Check the following:
   - Firewalls allow outbound HTTPS traffic to Amazon Bedrock endpoints
-  - Security groups allow egress to `bedrock-agent-runtime.{region}.amazonaws.com`
+  - Security groups allow egress to `bedrock-agent.{region}.amazonaws.com` and `bedrock-agent-runtime.{region}.amazonaws.com`
   - DNS resolution works for AWS endpoints from the Agent Mesh deployment
   - No firewall rules restrict outbound traffic from the Agent Mesh deployment
 - **No results are returned for queries.** Check the following:

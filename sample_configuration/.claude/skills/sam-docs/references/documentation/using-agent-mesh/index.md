@@ -1,12 +1,15 @@
 ---
+published: true
 title: Using Agent Mesh
 sidebar_position: 0
 description: "Chat with agents, manage projects and prompts, schedule tasks, and monitor live activity from the Agent Mesh UI."
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # Using Agent Mesh
 
-You perform these tasks in the Agent Mesh UI.
+You perform these tasks in the Solace Agent Mesh UI.
 
 The Agent Mesh UI is the application for working with a running deployment. It serves end users who chat with agents, authors who build and configure agents and supporting resources, and operators who watch live task execution. The same application also ships as a desktop application, where it renders in its own window instead of a browser tab.
 
@@ -32,8 +35,10 @@ To build and configure agents, entrypoints, connectors, tools, and skills, see [
 - [Prompts](./prompts.md) — Save and re-use prompts across conversations.
 - [Sharing Prompts](./sharing-prompts.md) — Share a saved prompt with colleagues, select Viewer or Editor access, and manage or revoke access.
 - [Scheduling Tasks (Experimental)](./scheduled-tasks.md) — Set up recurring or one-shot agent runs.
+- [Receiving Notifications (Early Access)](./notifications.md) — View and answer notifications, choose which ones reach you, and receive them in Slack, Microsoft Teams, or Google Chat.
 - [Monitoring Activity](./monitoring-activity.md) — Watch live task execution and review the artifacts a task produces.
-- [Talking to Agents with Voice](./voice-interaction.md) — Use speech input and hear responses spoken back.
+- [Chatting with the Activity Monitor (Experimental)](./activity-monitor.md) — Ask a built-in agent for usage reports, failure lists, and task traces.
+- [Reviewing Feedback](./reviewing-feedback.md) — Read how end users rate your agents and workflows, narrow the view by agent and date range, reach the conversation behind a rating, and export the result.
 
 :::note
 The controls available to you depend on how your deployment is configured and on the access your account has been granted. Some features described in this section appear only when an operator has enabled them.

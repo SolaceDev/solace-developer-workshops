@@ -2,7 +2,7 @@
 name: sam-troubleshoot
 description: Use when something in Solace Agent Mesh is broken or misbehaving and you need to diagnose it — an agent won't start or won't respond, the entrypoint returns 500s, a deploy times out, tasks hang or produce no output, a tool/connector call fails, broker or LLM connectivity is suspect, or you need to reconstruct exactly what happened during a specific task (the task event log / STIM file). Covers logs, traceID correlation, the sam-doctor pre-flight checks, health endpoints, and per-task event logs. Not for authoring agents/tools/entrypoints/connectors (those skills), nor for operator configuration like SSO/RBAC/secrets/upgrades (sam-operate).
 metadata:
-  version: main-v2.381.3
+  version: 2.660.0
 ---
 
 # sam-troubleshoot
@@ -29,7 +29,8 @@ Route by what the user reports. Field detail and commands: [references/diagnose.
 | Agent deployed but won't respond; task hangs | broker connectivity, topic-namespace mismatch between entrypoint and agent, agent never discovered, LLM auth/egress | follow `traceID` from the entrypoint; check broker connect + agent-card discovery |
 | Entrypoint returns 500 | downstream error mid-request; persistence write failure | grep the response `errorId` in logs, then its `traceID` for the causal chain |
 | Deploy times out | broker not reachable, agent not registering its card, image/secret issues | `sam-doctor`; `kubectl describe pod`; broker connect logs |
-| Tool / connector / MCP call fails | STR sandbox error, MCP/OpenAPI auth (401/403), dial timeout, tool timeout, toolset stuck `pending`/`failed` | the per-task event log (STIM) + the tool's audit log line; check toolset `discoveryStatus` |
+| Tool / connector / MCP call fails | STR sandbox error, MCP/OpenAPI auth (401/403), an "SSRF protection" refusal of a private address (the Platform service blocks it unless `SAM_PLATFORM_ALLOW_PRIVATE_MCP` is `true`, a process-wide setting to recommend only when connector users are trusted), dial timeout, tool timeout, toolset stuck `pending`/`failed` | the per-task event log (STIM) + the tool's audit log line; check toolset `discoveryStatus`; for an "SSRF protection" refusal, the Platform service log (link-local and metadata addresses stay blocked even with the opt-out) |
+| Requests refused: "…usage budget is used up until <date> UTC…", webhook `429` with `Retry-After` | a spent Agent Mesh budget ("this deployment's usage budget") or user budget ("your usage budget", or a named service account's); "usage budgets can't be checked at the moment" is not a spent budget but an Entrypoint Executor still waiting for the budget state after a restart or month rollover | `sam-operate`'s budgets reference; the **Budgets** page and the user's **Budget** column on **User Management** |
 | "Some events are missing" / partial output | per-publisher stream gap (see above) | grep `event sequence` |
 
 ## Run `sam-doctor` for connectivity/config preflight

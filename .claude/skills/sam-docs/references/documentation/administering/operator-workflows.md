@@ -3,6 +3,8 @@ published: true
 title: Operator Workflows
 description: Operator workflow walkthroughs — rotating a large language model credential without downtime, running a pre-upgrade dry-run in staging, and scaling the Agent-Workflow Executor under sustained load.
 sidebar_position: 8120
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Operator Workflows
@@ -59,7 +61,7 @@ Throughout, the long-running workloads are the Entrypoint Executor, the Agent-Wo
 
 ## Running a Pre-Upgrade Dry-Run in Staging
 
-**Goal.** Validate a new Agent Mesh binary against a copy of production state before any production pod runs it, catching migration failures and behavioral regressions on a workload nobody depends on.
+**Goal.** Validate a new Solace Agent Mesh binary against a copy of production state before any production pod runs it, catching migration failures and behavioral regressions on a workload nobody depends on.
 
 **When you do this.** Before every production upgrade whose release notes mention a schema change, a YAML rename, or a behavioral default change — and, increasingly, before every production upgrade, because the cost of the staging cycle is small compared to a rollback.
 
@@ -69,7 +71,7 @@ Throughout, the long-running workloads are the Entrypoint Executor, the Agent-Wo
 
 2. **Restore those backups into the staging environment.** Staging needs the same database engine and the same artifact-store backend as production for the restore to be meaningful.
 
-3. **Roll the staging deployment to the new binary version.** Use the same workload-class order you would use in production — Platform service, then the Entrypoint Executor, then the Agent-Workflow Executor, then the Secure Tool Runtime — and wait on the dedicated health server between classes.
+3. **Roll the staging deployment to the new binary version.** Use the same workload-class order you would use in production: the Entrypoint Executor, then the Agent-Workflow Executor, and then the Secure Tool Runtime. Wait on the dedicated health server between classes.
 
 4. **Confirm each workload cleared its migrations.** A session-store, entrypoint, or platform migration failure is fail-fast: the workload aborts startup with a wrapped error (for the Agent-Workflow Executor, `session store: migrate session db: <error>`) and its dedicated health server never reaches `healthy`. Treat any workload that does not reach `{"status":"healthy"}` as a blocker on the dry-run; restore from backup and investigate before proceeding. The migration failure shapes are enumerated in [Troubleshooting a Running Deployment](./scenario-troubleshooting.md).
 
@@ -88,7 +90,7 @@ Throughout, the long-running workloads are the Entrypoint Executor, the Agent-Wo
 
 7. **Compare the pass rate against the previous run** of the same experiment on the old binary. The per-evaluator breakdown surfaces a regression that the overall threshold might mask — helpfulness held, but JSON validity dropped.
 
-8. **Start the production roll only** if the staging health check, the absence of the volatile-fallback warning, and the eval comparison all clear. If any check fails, abort and investigate.
+8. **Start the production roll only** if the staging health check, the absence of the volatile-fallback warning, and the eval comparison all clear. If any check fails, abort, and investigate.
 
 **Verification.**
 
@@ -100,7 +102,7 @@ Throughout, the long-running workloads are the Entrypoint Executor, the Agent-Wo
 
 - **The staging restore is not byte-for-byte production.** A schema migration that crashes on a column production happens to populate does not surface against synthetic staging data. Use a real production backup, not a synthesized one.
 - **A migration fails mid-upgrade.** Restore from backup, fix the migration (or the destination cluster state), and retry. The diagnostic and rollback detail is in [Troubleshooting a Running Deployment](./scenario-troubleshooting.md).
-- **The evaluation dataset has drifted.** If staging passes but production behavior regresses, the dataset is no longer representative. Sample fresh production prompts into the dataset on a recurring cadence.
+- **The evaluation data set has drifted.** If staging passes but production behavior regresses, the data set is no longer representative. Sample fresh production prompts into the data set on a recurring cadence.
 
 ---
 

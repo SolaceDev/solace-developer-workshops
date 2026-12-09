@@ -1,8 +1,10 @@
 ---
 published: true
 title: Identifying WhatsApp Senders
-description: Decide whether a WhatsApp entrypoint matches each sender to an Agent Mesh user through an identity provider claim or runs every message as one system user, and revoke a person's WhatsApp access.
+description: Decide whether a WhatsApp entrypoint matches each sender to an Agent Mesh user through an identity provider claim or runs every message as one service account, and revoke a person's WhatsApp access.
 sidebar_position: 2
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # Identifying WhatsApp Senders
@@ -17,12 +19,12 @@ Anyone who knows a WhatsApp business number can message it, so you decide whose 
 
 The **Sender Identity** setting of a WhatsApp entrypoint selects one of the following modes.
 
-| Consideration | Identity provider lookup (default) | System user |
+| Consideration | Identity provider lookup (default) | Service account |
 |---|---|---|
-| Who a message acts as | The Agent Mesh user whose identity provider claim matches the sender, with that user's roles and role-based access control (RBAC) scopes | The system user that you name, with only the roles that system user holds |
+| Who a message acts as | The Agent Mesh user whose identity provider claim matches the sender, with that user's roles and role-based access control (RBAC) scopes | The service account that you name, with only the roles that service account holds |
 | A sender that Agent Mesh cannot match | Refused and asked to sign in | Not applicable, because every sender is accepted |
 | Tools that require the sender's own authorization | Available through an **Authorize** button | Not available |
-| Requires | Single sign-on (SSO) with an identity provider that issues the matching claim, and one sign-in by each person | A system user declared with declarative config |
+| Requires | Single sign-on (SSO) with an identity provider that issues the matching claim, and one sign-in by each person | A service account declared with declarative config |
 | Use it for | Employees, partners, or customers who have Agent Mesh accounts | A public number that anyone can message |
 
 ## Identity Provider Lookup
@@ -82,18 +84,18 @@ The hold ends in one of the following ways:
 - A super administrator revokes the stored claims of the person who holds the number, and that person signs in again. For more information, see [Revoking WhatsApp Access for a Person](#revoking-whatsapp-access-for-a-person).
 - Your identity provider assigns the number to a different person, and that person signs in. Until the previous holder's stored claims stop including the number, through their next sign-in or a revocation, both users hold it, and the entrypoint refuses the number as held by more than one user.
 
-## System User
+## Service Account
 
-In this mode, the entrypoint does not identify senders. Every message runs as the system user that you select in **Run As System User**, with only the roles granted to that system user. The deployment's default roles do not apply, so a system user without a role grant cannot reach any agent. Anyone who can message the number reaches every agent that the system user can invoke, so create a custom system user whose roles grant only the agents that the entrypoint must reach. You declare system users with declarative config. For more information, see [Machine Entrypoints and System Users](../../../administering/enabling-rbac.md#machine-entrypoints-and-system-users).
+In this mode, the entrypoint does not identify senders. Every message runs as the service account that you select in **Run As Service Account**, with only the roles granted to that service account. The deployment's default roles do not apply, so a service account without a role grant cannot reach any agent. Anyone who can message the number reaches every agent that the service account can invoke, so create a custom service account whose roles grant only the agents that the entrypoint must reach. You declare service accounts with declarative config. For more information, see [Machine Entrypoints and Service Accounts](../../../administering/enabling-rbac.md#machine-entrypoints-and-service-accounts).
 
 :::warning
-The built-in `default` system user can invoke any agent or workflow that does not declare `required_scopes`, so an entrypoint that runs as `default` lets anyone who messages the number reach those agents and workflows. Select a custom system user instead. The entrypoint logs a warning at startup when it runs as `default`.
+The built-in `default` service account can invoke any agent or workflow that does not declare `required_scopes`, so an entrypoint that runs as `default` lets anyone who messages the number reach those agents and workflows. Select a custom service account instead. The entrypoint logs a warning at startup when it runs as `default`.
 :::
 
 Each sender still has their own conversation session. However, every sender acts as the same principal, so every sender shares anything that an agent keeps for the user rather than for the conversation.
 
 :::warning
-A System user entrypoint cannot ask a sender to authorize a tool, because a sender cannot complete an authorization on behalf of a system user. A tool that requires a delegated credential works there only with one that a person authorized for the system user, and every sender then acts through that one credential. Without such a credential, the tool fails with an error that the agent can pass on to the sender, and the entrypoint does not offer an **Authorize** button.
+An entrypoint in **Service account** mode cannot ask a sender to authorize a tool, because a sender cannot complete an authorization on behalf of a service account. A tool that requires a delegated credential works there only with one that a person authorized for the service account, and every sender then acts through that one credential. Without such a credential, the tool fails with an error that the agent can pass on to the sender, and the entrypoint does not offer an **Authorize** button.
 :::
 
 ## Revoking WhatsApp Access for a Person
@@ -109,17 +111,25 @@ A super administrator revokes the claims through the Platform service API. The f
 1. Find the person's Agent Mesh user ID. The search matches part of a display name or an email address:
 
    ```bash
-   sam api "/api/v1/platform/users?search=alice@example.com" --jq '.data[] | {id, email, displayName}'
+   sam api "/api/v2/platform/users?search=alice@example.com" --jq '.data[] | {id, email, displayName}'
    ```
 
 2. Revoke the claims stored for that user, replacing the example ID with the `id` from the previous step:
 
    ```bash
    USER_ID=0198c5e2-4a1b-7c3d-9e8f-0123456789ab
-   sam api -X DELETE "/api/v1/platform/users/${USER_ID}/identityClaims"
+   sam api -X DELETE "/api/v2/platform/users/${USER_ID}/identityClaims"
    ```
 
-In the response, `revoked` counts the stored claims that Agent Mesh removed, and `bindingsReset` counts the cleared records that tie the person's numbers to the WhatsApp accounts that they arrived from. The person's WhatsApp messages stop matching within 5 minutes, the time that the Platform service may keep serving an earlier lookup result. If the person must keep WhatsApp access with a corrected number, update the number in your identity provider and have them sign in again.
+   The command removes the stored claims and the records that tie the person's numbers to the WhatsApp accounts that they arrived from. It returns no response body when it succeeds, and `sam api` prints an error and exits with a nonzero status when it fails.
+
+3. Confirm the revoke by listing the claims stored for that user. An empty list means that Agent Mesh holds no claims for the person:
+
+   ```bash
+   sam api "/api/v2/platform/users/${USER_ID}/identityClaims" --jq '.data'
+   ```
+
+The person's WhatsApp messages stop matching within 5 minutes, the time that the Platform service may keep serving an earlier lookup result. If the person must keep WhatsApp access with a corrected number, update the number in your identity provider and have them sign in again.
 
 ## Troubleshooting
 
@@ -133,7 +143,7 @@ To resolve this issue, check the following items:
 
 - The person signed in to the Agent Mesh UI after their number was added to the identity provider. Agent Mesh records claims only at sign-in.
 - The person signed in with the account that carries their number, not with a different account.
-- The identity provider issues the `phone_number` claim. To see the claims that Agent Mesh recorded for the person, find their user ID, and then run `sam api "/api/v1/platform/users/${USER_ID}/identityClaims"`. A `phone_number` row shows the stored digits and whether Agent Mesh treats the value as verified. For more information about finding the user ID, see [Revoking WhatsApp Access for a Person](#revoking-whatsapp-access-for-a-person).
+- The identity provider issues the `phone_number` claim. To see the claims that Agent Mesh recorded for the person, find their user ID, and then run `sam api "/api/v2/platform/users/${USER_ID}/identityClaims"`. A `phone_number` row shows the stored digits and whether Agent Mesh treats the value as verified. For more information about finding the user ID, see [Revoking WhatsApp Access for a Person](#revoking-whatsapp-access-for-a-person).
 - The stored number includes the country code and matches the number that the person messages from. At sign-in, the Platform service logs `identity claim stored but not usable for authorization` for a number that the provider marks unverified, or that is too short or too long to be an international number. A national-format number may pass that check and still never match, so compare the stored digits with the person's full international number.
 
 ### Senders Are Told to Contact Their Administrator
@@ -171,7 +181,7 @@ About 2 minutes after sending a message, the sender receives `You don't have acc
 
 To resolve this issue:
 
-- Grant the matched user, or the system user of a System user entrypoint, a role that can invoke the assigned agent. For more information, see [Managing Users and Roles](../../user-management/index.md).
+- Grant the matched user, or the service account of an entrypoint in **Service account** mode, a role that can invoke the assigned agent. For more information, see [Managing Users and Roles](../../user-management/index.md).
 - If the message started with an `@` mention, check that the mention names an agent that the sender can use. A leading mention that matches no available agent produces the same refusal.
 
 ## Next Steps
@@ -180,6 +190,6 @@ You have chosen how the entrypoint identifies senders, and you know how to revok
 
 To create the entrypoint and connect it to Meta, follow the steps in [WhatsApp Entrypoints (Early Access)](./index.md).
 
-To limit what a System user entrypoint can reach, create a custom system user whose roles grant only the agents that the entrypoint must reach. For more information, see [Machine Entrypoints and System Users](../../../administering/enabling-rbac.md#machine-entrypoints-and-system-users).
+To limit what an entrypoint in **Service account** mode can reach, create a custom service account whose roles grant only the agents that the entrypoint must reach. For more information, see [Machine Entrypoints and Service Accounts](../../../administering/enabling-rbac.md#machine-entrypoints-and-service-accounts).
 
-To manage the same entrypoint and its system user as version-controllable YAML, see [WhatsApp Entrypoints with the CLI](./cli.md).
+To manage the same entrypoint and its service account as version-controllable YAML, see [WhatsApp Entrypoints with the CLI](./cli.md).

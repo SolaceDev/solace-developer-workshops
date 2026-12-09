@@ -3,6 +3,8 @@ published: true
 title: Configuring Tools
 description: Built-in tools, MCP servers, OpenAPI services, and remote tools (Python and Go via samtoolsdk) — what they are, where they run, and how to declare them on an agent.
 sidebar_position: 630
+type: reference
+tags: [product:agent-mesh]
 ---
 
 # Configuring Tools
@@ -22,6 +24,10 @@ Note that `builtin` is a dispatch mechanism, not a guarantee the tool ships with
 
 This page covers all four. The configuration-or-code choice (declare a tool in YAML, or write it in Go) applies to the `builtin` row, and tools are the one artifact type where that code path exists on the customer surface. For the framing, see [Extending Agent Mesh: Configuration or Code](../concepts/configured-vs-built.md).
 
+:::note
+This page describes the `tools:` list in the agent configuration files that the Agent-Workflow Executor reads. If you define the agent as declarative config (`kind: agent` with a `spec:` block) and apply it with `sam config apply`, do not add a `tools:` list. The `agent` kind has no `tools:` field and takes a `toolsets:` list of toolset IDs instead, and the Platform service expands each toolset into the `tools:` entries this page describes when it deploys the agent. For the `toolsets:` field, see [Creating Agents with the CLI](./agents/cli.md). For what a toolset is, see [Toolsets](../concepts/toolsets.md).
+:::
+
 ## Where Each Tool Runs
 
 The Agent-Workflow Executor holds the agent's LLM loop. Tools that run there run in-process: when the LLM calls one, the agent invokes a Go function directly and the result comes back without leaving the process. The trade-off is that in-process code has full access to the agent's memory and is not sandboxed.
@@ -32,7 +38,7 @@ The split is not negotiable per agent. It is determined by the tool kind. Built-
 
 ## Tool Scopes and Authorization
 
-Built-in tools require no scopes: access to the agent (`agent:<name>:invoke`) implies access to every tool configured on it, so role setup never enumerates per-tool grants. This includes `schedule_task` — the scheduled invocation re-authorizes against the creator's invoke scopes when it fires. The deliberate exceptions are capabilities with externalized side effects — `notify_user` (`notify:_:send`), `send_email` (`tool:email:send`), and `datadog_logs` (`tool:datadog_logs:invoke`) — which stay individually grantable.
+Built-in tools require no scopes: access to the agent (`agent:<name>:invoke`) implies access to every tool configured on it, so role setup never enumerates per-tool grants. This includes `schedule_task`: the scheduled invocation re-authorizes against the creator's invoke scopes when it fires. The deliberate exceptions are `notify_user` (`notify:*:send`) and the Datadog tools `datadog_query_logs`, `datadog_get_errors`, and `correlate_task_with_logs` (`tool:datadog_logs:invoke`). These capabilities have externalized side effects or use server-side credentials, so they stay individually grantable.
 
 Custom tools (Secure Tool Runtime packages, MCP, OpenAPI, connectors) can declare a list of role-based access control (RBAC) scopes the caller must hold before the tool is invokable. For a tool declared directly on the agent's `tools:` list, name the scopes on the tool entry:
 
@@ -83,7 +89,7 @@ agents:
       - tool_type: builtin
         tool_name: web_request
       - tool_type: builtin
-        tool_name: web_search_google
+        tool_name: get_current_time
       - tool_type: builtin
         tool_name: ask_user_question
 ...
@@ -91,7 +97,7 @@ agents:
 
 ### Built-In Groups
 
-When several built-ins are commonly enabled together, the runtime exposes a named group. A `builtin-group` entry enables every tool in the group with one declaration. The shipped groups cover artifact management, data analysis, image, web, research, time, file conversion, document conversion, diagram generation, media (FFmpeg / ImageMagick), volume access, code execution, and human-in-the-loop interaction. For each group's slug and members, see [Built-In Tools](../reference/built-in-tools.md).
+When several built-ins are commonly enabled together, the runtime exposes a named group. A `builtin-group` entry enables every tool in the group with one declaration. The shipped groups cover artifact management, data analysis, image, web, research, time, file conversion, document conversion, diagram generation, media (FFmpeg / ImageMagick), code execution, and human-in-the-loop interaction. For each group's slug and members, see [Built-In Tools](../reference/built-in-tools.md).
 
 ```yaml
 # configs/agents/file_agent.yaml
@@ -106,7 +112,7 @@ agents:
 ...
 ```
 
-The `artifact_management` and `data_analysis` groups are special: the runtime auto-injects both onto every agent that does not opt out. If an agent never declares either group, the runtime prepends both, because workflow result-embeds and the data-shaping tools have to be available for the runtime's own machinery to function. To opt out (rare), set `auto_inject_artifact_tools: false` or `auto_inject_data_analysis_tools: false` on the agent config.
+Agent Mesh adds the built-in `artifact_management` and `data_analysis` tool groups to every agent, so the agent can read the files that its tools save and the files that users upload. To exclude a group from an agent, set `auto_inject_artifact_tools` (for `artifact_management`) or `auto_inject_data_analysis_tools` (for `data_analysis`) to `false` in the agent configuration. An agent that saves files, reads files, or creates charts from files requires the `artifact_management` group, so if you set `auto_inject_artifact_tools` to `false`, list the group in the agent's `tools`.
 
 ## MCP Tools
 
@@ -184,6 +190,8 @@ A remote MCP server with OAuth2 (authorization code, per-user tokens):
 - `headers`: arbitrary static headers from a `headers:` map. This is also how API-key-in-header auth is supplied. Declare the key under `connection_params.headers` rather than expecting a dedicated `apikey` auth type.
 - `oauth2`: OAuth2 with per-user tokens. Credentials live under `credential:` (`client_id`, `client_secret`); the endpoints and scopes live under `scheme:` (`authorization_url`, `token_url`, `scopes`). MCP supports the authorization-code flow only — declare both `authorization_url` and `token_url`.
 
+For more information about authenticating to MCP servers that AWS hosts, see [AWS Signature Version 4](#aws-signature-version-4).
+
 For mutual TLS, set `ssl_config.client_cert` and `ssl_config.client_key` together. Setting only one is a parse-time error.
 
 A static API key in a header:
@@ -197,6 +205,39 @@ A static API key in a header:
       X-API-Key: "${MCP_API_KEY}"
 ```
 
+### AWS Signature Version 4
+
+Some MCP servers that Amazon Web Services (AWS) hosts, such as AWS Context, accept requests signed with AWS Signature Version 4 (SigV4). To sign every request, set `type: aws_sigv4` under `connection_params.auth`, set `service` to the signing name of the AWS service, and set `region` to its AWS Region. Unlike the other auth schemes on this page, `aws_sigv4` goes under `connection_params`; Agent Mesh rejects it in the top-level `auth` block. To connect an agent to AWS Context without writing this YAML, assign it an AWS Context connector, which can also let each user sign in with AWS instead of signing with one shared identity. Most AWS Context tools also take an agent context ID. With a `tool_type: mcp` entry, the LLM must supply that ID on each call; the connector sends it for you. For more information, see [AWS Context Connectors (Experimental)](./connectors/mcp/aws-context.md).
+
+The following example connects an agent to AWS Context in the `us-east-1` Region:
+
+```yaml
+# agent tools
+- tool_type: mcp
+  connection_params:
+    type: streamable-http
+    url: "https://context-mcp.us-east-1.api.aws/mcp"
+    auth:
+      type: aws_sigv4
+      service: context-mcp
+      region: us-east-1
+  allow_list:
+    - "context___SearchAgentContext"
+    - "context___TraverseAgentContext"
+    - "context___AgenticRetrieve"
+```
+
+AWS Context is also available in `us-west-2` and `eu-west-1`. To use another Region, change it in both `url` and `region`.
+
+By default, the agent signs with the workload identity of the environment it runs in: IAM Roles for Service Accounts (IRSA) when present, otherwise Amazon EKS Pod Identity, otherwise the Amazon EC2 instance profile. The agent doesn't use an Amazon ECS task role. On Amazon ECS, set an access key, optionally with `role_arn`. The agent doesn't sign with the `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` environment variables, because a deployment often sets them for object storage. The agent also ignores the shared AWS credentials file and named profiles. On a host that has none of these identities, such as a laptop or an on-premises server, set a static access key. To change which credentials the agent signs with, set these optional keys under `connection_params.auth`:
+
+- `aws_access_key_id` and `aws_secret_access_key` — The agent signs with this long-term access key instead of the workload identity. Agent Mesh doesn't support temporary keys that need a session token. Set both keys or neither, and supply the values through environment-variable placeholders such as `"${AWS_CONTEXT_ACCESS_KEY_ID}"`.
+- `role_arn` — The agent uses its base credentials (the static access key, or the workload identity) to assume this AWS Identity and Access Management (IAM) role, and signs with the role's temporary credentials. The agent renews the role credentials five minutes before they expire.
+- `external_id` — The agent sends this external ID when it assumes the role, as the role's trust policy requires. Set it only together with `role_arn`.
+- `session_name` — AWS CloudTrail records this name for the assumed-role session. Set it only together with `role_arn`. The default is `solace-agent-mesh-mcp`.
+
+Grant the IAM identity that signs the requests permission for the action behind each tool that the agent calls. For example, the `context___SearchAgentContext` tool requires the `context:SearchAgentContext` action. Agent Mesh also rejects an `aws_sigv4` configuration that has any top-level `auth` block, or an `Authorization` entry in `connection_params.headers`, because SigV4 sets the `Authorization` header itself.
+
 ### Filtering and Naming
 
 The toolset can ship dozens of tools. To narrow what the agent sees:
@@ -209,6 +250,33 @@ The toolset can ship dozens of tools. To narrow what the agent sees:
 `allow_list`, `deny_list`, and `tool_name` are mutually exclusive. Combining any two is a parse-time error. `tool_name_prefix` composes freely with the other three.
 
 LLM providers restrict tool names to `[a-zA-Z0-9_-]`, so the runtime sanitizes the prefix-plus-name before exposure. The prefix is what tells the LLM and the human reading the agent's call log which MCP toolset a tool came from.
+
+You can declare more than one `tool_type: mcp` entry for the same MCP server, each with its own `tool_name`, `allow_list`, `deny_list`, and `tool_name_prefix`. Separate entries let you expose different subsets of one server under different prefixes. Entries for the same server share one connection when their connection settings match: the transport, URL, command, arguments, environment, headers, `sse_read_timeout`, `max_response_bytes`, `terminate_on_close`, `ssl_config`, the `auth` block, `connection_params.auth`, and whether the tool list comes from a manifest. An entry whose settings differ opens its own connection.
+
+```yaml
+# agent tools
+tools:
+  - tool_type: mcp
+    connection_params:
+      type: streamable-http
+      url: "https://mcp.example.com/v1"
+    allow_list:
+      - "get_record"
+      - "search_records"
+    tool_name_prefix: "read"
+  - tool_type: mcp
+    connection_params:
+      type: streamable-http
+      url: "https://mcp.example.com/v1"
+    tool_name: "delete_record"
+    tool_name_prefix: "admin"
+```
+
+:::warning
+Entries for the same server that set the same `auth` type share one stored credential unless each sets its own `credential_key`. If such an entry's `auth` block differs from an earlier one, Agent Mesh doesn't register that entry's tools, shows its registration as failed, and writes a message to the agent log that names the differing settings but never their values. To avoid this failure, set a distinct `credential_key` on each entry.
+:::
+
+If the filter on an entry matches none of the server's tools, the agent log records a warning that lists the server's tool names. Use that list to correct the `allow_list`, `deny_list`, or `tool_name` value.
 
 ### MCP Hardening
 
@@ -260,7 +328,9 @@ Provide exactly one of:
 - `oauth2` with only `token_url` set: client-credentials flow with one shared token per agent. Used for machine-to-machine APIs.
 - `serviceaccount`: Google Service Account flow. The `service_account_json` field carries the raw JSON of a service account key, which the runtime exchanges for a bearer token via a signed JWT.
 
-`use_pkce: true` opts the authorization-code flow into Proof Key for Code Exchange (PKCE) when the IdP requires it (default is off for OpenAPI).
+Set `use_pkce: true` to opt the authorization-code flow into Proof Key for Code Exchange (PKCE) when the identity provider (IdP) requires it. For an OpenAPI tool that you configure in YAML, the default is off. OpenAPI connectors send PKCE by default, and you can disable it for each connector. For more information, see [OAuth2/OIDC Authentication](./connectors/openapi/index.md#oauth2oidc-authentication).
+
+Set `disable_consent_prompt: true` to stop the runtime from adding `prompt=consent` to the authorization URL. Use it for Microsoft Entra ID, which otherwise asks each user for their own consent even when an administrator has already granted it. Leave it unset for Google. For more information about Entra setup, see [Secure User-Delegated Tool Access](../administering/secure-user-delegated-access.md).
 
 ### Response Size and Filtering
 
@@ -298,7 +368,7 @@ def get_forecast(city: str, ctx: SandboxToolContextFacade) -> ToolResult:
         city: City to look up the forecast for.
     """
     ctx.send_status(f"looking up forecast for {city}")
-    return ToolResult.ok({"forecast": f"Sunny in {city}, 22 C."})
+    return ToolResult.ok(f"Forecast for {city}", data={"forecast": f"Sunny in {city}, 22 C."})
 
 
 cli = tool_cli(get_forecast)
@@ -465,16 +535,17 @@ import (
 )
 
 type GreetParams struct {
-    Name        string `json:"name" desc:"The person to greet"`
-    Punctuation string `json:"punctuation,omitempty" desc:"Trailing punctuation"`
+    Name        string  `json:"name" desc:"The person to greet"`
+    Punctuation *string `json:"punctuation" desc:"Trailing punctuation (optional)"`
 }
 
 func greet(ctx context.Context, p GreetParams, tc *sdk.ToolContext) (*sdk.Result, error) {
     tc.SendStatus("Greeting " + p.Name + "...")
-    if p.Punctuation == "" {
-        p.Punctuation = "!"
+    punctuation := "!"
+    if p.Punctuation != nil {
+        punctuation = *p.Punctuation
     }
-    return sdk.OK("Hello, " + p.Name + p.Punctuation), nil
+    return sdk.OK("Hello, " + p.Name + punctuation), nil
 }
 
 func main() {
@@ -482,7 +553,7 @@ func main() {
 }
 ```
 
-The `NewTool` call binds the tool name, the human-readable description, and the handler. The handler receives a context, a typed parameter struct, and a `*sdk.ToolContext` for status updates, artifact I/O, and LLM callbacks. The handler returns a `*sdk.Result` produced by `sdk.OK(...)`, `sdk.Error(...)`, `sdk.Partial(...)`, `sdk.Pending(...)`, or `sdk.AuthRequired(...)`.
+The `NewTool` call binds the tool name, the human-readable description, and the handler. The handler receives a context, a typed parameter struct, and a `*sdk.ToolContext` for status updates, artifact I/O, and LLM callbacks. Parameters are required by default. To make one optional, use a pointer type and check it for `nil`. The handler returns a `*sdk.Result` produced by `sdk.OK(...)`, `sdk.Error(...)`, `sdk.Partial(...)`, `sdk.Pending(...)`, or `sdk.AuthRequired(...)`.
 
 ### Schema Discovery
 
@@ -520,11 +591,6 @@ sdk.NewTool("upload",
     handler,
     sdk.WithTimeout(60),
     sdk.WithInstructions("Use only when the user explicitly asks to upload."),
-    sdk.WithVolumeParams(sdk.VolumeParamDecl{
-        Name:      "outputs",
-        MountPath: "/work/outputs",
-        Mode:      "readwrite",
-    }),
     sdk.WithConfigSchema(sdk.ConfigSchemaField{
         Key:      "bucket_name",
         Type:     "string",
@@ -535,9 +601,110 @@ sdk.NewTool("upload",
 
 - `WithTimeout(n)`: per-tool timeout in seconds.
 - `WithInstructions(s)`: long-form LLM guidance attached to the tool.
-- `WithVolumeParams(...)`: declare volume mounts the tool expects.
 - `WithConfigSchema(...)`: declare the shape of operator-supplied `tool_config:` so the platform UI can render a form for it.
-- `WithAuth(...)`: declare an auth requirement (OAuth flow) the runtime drives before invoking the tool.
+- `WithAuth(...)`: declare an auth requirement (OAuth flow) the runtime drives before invoking the tool. See [Delegated OAuth in a Custom Tool](#delegated-oauth-in-a-custom-tool).
+
+### Delegated OAuth in a Custom Tool
+
+`WithAuth` takes an `AuthSchemaConfig` that declares the protocol shape of the remote system's OAuth: the auth type (`oauth2`, `basic`, or `bearer`), the authorization URL, the token URL, the scopes, and the token endpoint authentication method. It does not carry a client ID or secret, because those differ per deployment.
+
+```go
+sdk.NewTool("query_dataset",
+    "Run a query against a Power BI dataset as the signed-in user.",
+    handler,
+    sdk.WithAuth(sdk.AuthSchemaConfig{
+        Type: "oauth2",
+        Scheme: &sdk.AuthSchemaOAuth{
+            AuthorizationURL:        "https://login.microsoftonline.com/<tenant-id>/oauth2/v2.0/authorize",
+            TokenURL:                "https://login.microsoftonline.com/<tenant-id>/oauth2/v2.0/token",
+            Scopes:                  []string{"https://analysis.windows.net/powerbi/api/Dataset.Read.All", "offline_access"},
+            TokenEndpointAuthMethod: "client_secret_post",
+        },
+    }),
+)
+```
+
+Inside the handler, call `tc.GetAuthToken()` for the signed-in user's access token, or send `tc.AuthorizationHeader()` as the `Authorization` header of the outgoing request. When the token is empty, return `sdk.AuthRequired(...)` so the runtime starts the authorization prompt.
+
+A Python tool class declares the same shape by returning a dictionary from its `auth_config` property. In the tool, `ctx.get_auth_token()` returns the token, and `ToolResult.auth_required()` triggers the prompt when it is empty.
+
+The deployer supplies the client ID and, for confidential clients such as Microsoft Entra ID, the client secret in the toolset's `auth` configuration. For that setup, see [Secure User-Delegated Tool Access](../administering/secure-user-delegated-access.md).
+
+## Choosing the Model for a Remote Tool
+
+A Python or Go remote tool can call a model itself, through the Secure Tool Runtime: `ctx.call_llm(...)` in Python and `tc.CallLLM(...)` in Go. The tool needs no API key of its own. These calls do not use the agent's model. For each call, the Secure Tool Runtime takes the model alias from the first of these sources that sets one:
+
+1. The `_model_alias` key in the tool's `tool_config`.
+2. The `tool_model_alias` key under `app_config` in the Secure Tool Runtime configuration, which you can set with the `STR_TOOL_MODEL_ALIAS` environment variable.
+3. `general`, the deployment's default model alias.
+
+If the Platform service cannot resolve the alias that `_model_alias` or `tool_model_alias` names, the Secure Tool Runtime fails the tool's model call and does not use a different model. The default is the only exception. If the tool sets no `_model_alias`, `tool_model_alias` is unset or `general`, and the Platform service cannot resolve `general`, the Secure Tool Runtime uses the `model` settings in its own configuration.
+
+Set `_model_alias` to the alias of one of the deployment's chat model configurations. Every remote tool accepts the key, including a tool that declares no configuration of its own. The key has no effect on a tool that never calls a model. For more information about model configurations, see [Configuring Models](./models/index.md).
+
+The following example sets the model on a tool entry in an agent configuration file:
+
+```yaml
+# agent configuration
+tools:
+  - tool_type: builtin
+    tool_name: weather__forecast
+    tool_config:
+      _model_alias: "fast"
+```
+
+The following example sets the model for a tool that a skill bundles, as described in [Skill-Bundled Tools](#skill-bundled-tools). Put the setting in the skill's `tool_config`, under the tool's name without the skill prefix. For example, use `summarize` for the `reporting__summarize` tool:
+
+```yaml
+# agent configuration
+skills:
+  - name: reporting
+    tool_config:
+      summarize:
+        _model_alias: "fast"
+```
+
+You can also set the model in a toolset or skill configuration. Every agent that uses the toolset or skill inherits the setting. To use a different model for one agent, override the setting in that agent's toolset or skill settings. Set a toolset's value with `sam config apply` or the Platform service API, and a skill's value with the Platform service API.
+
+In declarative configuration, set the model in the toolset's `spec.config`. A top-level `_model_alias` applies to every tool in the toolset. A `_model_alias` under a tool's name applies to that tool only and takes precedence over the top-level value. The following example sets `fast` for every tool in the `reporting_tools` toolset and `large` for its `summarize` tool:
+
+```yaml
+# reporting_tools.yaml
+kind: toolset
+name: reporting_tools
+spec:
+  config:
+    _model_alias: fast
+    summarize:
+      _model_alias: large
+```
+
+To override the model for one agent, set `_model_alias` under the tool's name in the agent's `toolsetConfigs` or `skillConfigs` entry. An empty value, `""`, clears the toolset's model for that agent's tool, so the Secure Tool Runtime uses `tool_model_alias` or `general` instead. Declarative configuration has no skill-level configuration, so set the model for a skill-bundled tool in each agent's `skillConfigs` entry. The following example overrides the model for one toolset tool and one skill-bundled tool:
+
+```yaml
+# report_writer.yaml
+kind: agent
+name: report_writer
+spec:
+  toolsets:
+    - reporting_tools
+  skillRefs:
+    - charting
+  toolsetConfigs:
+    - toolsetName: reporting_tools
+      configValues:
+        summarize:
+          _model_alias: fast
+  skillConfigs:
+    - skillName: charting
+      configValues:
+        render:
+          _model_alias: fast
+```
+
+When you save one of these settings, the Platform service rejects the alias if no model configuration has that alias, if the model is not yet configured, or if the model is a decision model. A tool requires a chat model. Agent Mesh does not validate an alias in an agent configuration file that you write by hand. If that alias is unknown, the tool's model call fails.
+
+While a toolset, skill, or agent names a model in `_model_alias`, the Platform service does not let you rename that model. When a toolset or agent in your manifest names a model that `sam config apply --prune` would delete, `sam config plan` prints a warning that names the toolset or agent, and `sam config apply --prune` fails. When you delete the model in the Agent Mesh UI, the **Delete Model** dialog lists the agents whose tools use the model, and deleting the model undeploys the ones that are deployed.
 
 ## The Tool Sandbox Model
 
@@ -601,6 +768,12 @@ The container layer (Kubernetes) intentionally enforces memory limits rather tha
 ### Timeouts
 
 `timeout_seconds:` is the wall-clock budget for a single tool invocation. The Secure Tool Runtime cancels the tool process if it overruns. The default is 300 seconds; lower it for tools that finish quickly, or raise it for tools that legitimately need longer to finish (large file conversions, long-running searches, multi-step workflows).
+
+### Scratch Space
+
+Each tool invocation gets its own working directory, and the Secure Tool Runtime deletes it when the invocation ends. The tool starts in that directory. `TMPDIR`, `TMP`, and `TEMP` point at a `tmp` directory inside it, so temporary files the tool creates through the standard temporary-file functions go with it. In `bwrap` mode, `HOME` also points at a directory inside the working directory. In `direct` and `prlimit-only` modes, `HOME` is the Secure Tool Runtime's own home directory.
+
+Do not rely on the working directory or its `tmp` directory to carry data between invocations.
 
 ## Skill-Bundled Tools
 

@@ -3,11 +3,13 @@ published: true
 title: Managing Backups and Data Retention
 description: Routine day-two tasks — what to back up, how the built-in log rotation and data-retention cleanup work, and what is delegated to the underlying storage.
 sidebar_position: 870
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Managing Backups and Data Retention
 
-Day-two maintenance on an Agent Mesh deployment is deliberately thin. The runtime delegates anything stateful to its backing storage — SQLite or Postgres for the session store, a filesystem path or an S3, GCS, or Azure Blob container for the artifact store, and your log aggregator for audit and operational logs. What is left is the small set of routines this page covers: **backups** for the state the runtime persists, the **built-in log rotation** that ships in every component, and the **automatic data-retention sweep** that prunes the entrypoint's task, feedback, and event tables on a schedule.
+Day-two maintenance on a Solace Agent Mesh deployment is deliberately thin. The runtime delegates anything stateful to its backing storage — SQLite or Postgres for the session store, a filesystem path or an S3, GCS, or Azure Blob container for the artifact store, and your log aggregator for audit and operational logs. What is left is the small set of routines this page covers: **backups** for the state the runtime persists, the **built-in log rotation** that ships in every component, and the **automatic data-retention sweep** that prunes the entrypoint's task, feedback, and event tables on a schedule.
 
 Adjacent day-two topics live on their own pages:
 
@@ -111,7 +113,7 @@ Audit records use the same slog handler as operational logs. There is no separat
 
 ## Automatic Data-Retention Sweep
 
-The entrypoint runs an in-process background sweep that prunes old rows from the session store's task, feedback, and event tables.
+A background sweep prunes old rows from the session store's task, feedback, and event tables. One Entrypoint Executor in the deployment runs the sweep. If that Entrypoint Executor stops, another running one takes over.
 
 When the sweep deletes a task, it also deletes that task's event rows. The sweep deletes the streaming text-delta rows within those events sooner, after `task_event_delta_retention_days` (default 7 days). The remaining event rows stay until the task itself is pruned. The runtime stores each distinct system prompt and tool schema once, in a shared table, and the sweep removes the ones that no remaining event row references. That shared table has no retention window of its own.
 
@@ -135,13 +137,15 @@ data_retention:
 | `enabled` | `true` | Disable the sweep entirely — for example, during a database migration. |
 | `task_retention_days` | `90` | Age threshold for task pruning. Tasks past the threshold are deleted on every sweep when the sweep is enabled. |
 | `feedback_retention_days` | `90` | Age threshold for feedback pruning. Feedback past the threshold is deleted on every sweep when the sweep is enabled. |
-| `sse_event_retention_days` | `7` | Age threshold for pruning the event buffer. |
+| `sse_event_retention_days` | `7` | Age threshold for pruning the event buffer. The sweep deletes a task's buffered events together, and only once the task's newest event is older than the threshold, so a task that is still producing events keeps its full replay history. |
 | `task_event_delta_retention_days` | `7` | Age threshold for pruning streaming text-delta event rows. Structural event rows are not affected; they are deleted with their task under `task_retention_days`. |
 | `cleanup_sse_events` | `true` | Default-on switch for event-buffer pruning specifically. Tasks and feedback have no per-table switch — they are pruned unconditionally when the sweep is enabled. |
 | `cleanup_interval_hours` | `24` | Sweep cadence. |
 | `batch_size` | `1000` | Rows deleted per transaction. Tune this downward when the underlying database is contended. |
 
-The entrypoint also keeps a short-lived record of each chat task while it runs, so that any entrypoint replica can answer whether a task is still running. Those records are removed by the entrypoint that finishes the task. When a replica stops, a running replica of the same entrypoint takes over its records and times out any task that does not finish. A separate in-process reaper removes the records of an entrypoint that has no running replica. That reaper is independent of the settings below and runs whether or not this sweep is enabled. It needs no configuration and keeps nothing beyond the life of a running task.
+The Teams entrypoint keeps a record of each response it posts with feedback icons, so that any replica can attribute a rating submitted later. Each record holds the conversation and message identifiers and the task and session the response answered. It does not hold the text of the response. These records are kept for 24 hours and are swept on the same cadence as the settings below, but the window is fixed: the sweep removes them whether or not `enabled` is `true`, and `feedback_retention_days` does not apply to them. Because the conversation identifier names a chat or a channel, treat these records as you would the rest of the entrypoint database.
+
+The entrypoint also keeps a short-lived record of each chat task while it runs, so that any entrypoint replica can answer whether a task is still running. Those records are removed by the entrypoint that finishes the task. When a replica stops, a running replica of the same entrypoint takes over its records and times out any task that does not finish. The Entrypoint Executor chosen to run the sweep also removes the records of an entrypoint that has no running replica. That cleanup is independent of the settings below and runs whether or not this sweep is enabled. It needs no configuration and keeps nothing beyond the life of a running task.
 
 There are no dedicated per-field environment variables for the sweep — every key is set in the `data_retention` block. Any individual value can still be driven from the environment through the standard `${VAR, default}` substitution that applies to any configuration value.
 

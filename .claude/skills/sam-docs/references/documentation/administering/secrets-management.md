@@ -3,6 +3,8 @@ published: true
 title: Managing Secrets
 description: Where Agent Mesh reads secrets from, the environment-variable substitution syntax that wires them into YAML, the canonical list of secret-bearing fields, and how to rotate each one without downtime.
 sidebar_position: 830
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Managing Secrets
@@ -97,11 +99,10 @@ Each row below is one piece of secret material Agent Mesh consumes. The YAML rea
 | OIDC client secret | referenced as `${OIDC_CLIENT_SECRET}` | `providers.<name>.client_secret` | Entrypoint with OIDC login |
 | LLM-gateway OAuth2 client secret | referenced as `${VAR}`, or mounted via `oauth_client_secret_file` | `model.oauth_client_secret` | Agents behind an OAuth2-secured LLM gateway |
 | Slack tokens | referenced as `${SLACK_BOT_TOKEN}` / `${SLACK_APP_TOKEN}` | `slack_bot_token` / `slack_app_token` | Slack entrypoint |
-| Email IMAP password | referenced as `${VAR}` | `imap_password` | Email entrypoint |
 
 The surfaces wire in two ways. Some are read directly by Agent Mesh as an environment fallback when the YAML value is absent: the event broker password, the per-provider LLM key, the S3, GCS, and Azure storage credentials, the database URL, and the session key. The rest are substitution-only: the YAML field references a variable through `${VAR}` and the loader expands it before parsing, so the environment-variable name is yours to choose. The names in the table are the ones the shipped configurations reference.
 
-The Slack and email tokens live in the `values:` map of the Slack and email entrypoint definitions, not in a separate block. The email entrypoint is gated behind the `SAM_FEATURE_EMAIL_GATEWAY` feature flag, and `imap_password` is its basic-authentication mode (an OAuth2 alternative exists).
+In a Slack entrypoint definition, the tokens live in the `values:` map as `bot_token` and `app_token`, not in a separate block.
 
 Individual tools and connectors can carry their own credentials, such as a search-API or speech-API key. Those are configured on the tool or connector, wired the same way through `${VAR}` substitution or a `*_file` mount.
 

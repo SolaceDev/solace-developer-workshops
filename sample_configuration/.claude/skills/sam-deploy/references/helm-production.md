@@ -1,6 +1,6 @@
 # Helm Production Deployment
 
-Deploy SAM on a real shared cluster (EKS/GKE/AKS or any shared instance) with an external broker, external PostgreSQL, external object storage, and OIDC/TLS/RBAC.
+Deploy Agent Mesh on a real shared cluster (EKS/GKE/AKS or any shared instance) with an external broker, external PostgreSQL, external object storage, and OIDC/TLS/RBAC.
 
 This is the **same chart** as the quickstart — promotion is a values change, not a re-architecture. There are no cloud-specific chart variants. You build a `production-values.yaml` that disables the bundled components and points at real services. Applies to the go-only 2.x chart line (take the exact chart version from the `Charts/` filename in your download). The parent skill covers artifact sourcing and the install command shape; this file is the production-values walkthrough plus deploy/verify.
 
@@ -32,7 +32,7 @@ global:
     namespaceId: "your-deployment-id"
 ```
 
-> **On a shared broker, set `global.persistence.namespaceId` to a value unique among everyone sharing that broker — lowercase letters, digits, dots, and hyphens only (no underscores).** This key is triple-duty: it scopes the database/users, it is the broker **topic prefix** (the chart sets the `NAMESPACE` env var from it), **and it is the object-storage (S3) bucket name**. The default `solace-agent-mesh` collides on topics with any other default install — a real concern on Solace Cloud, where the broker is shared by default. An underscore makes a valid DB name and topic but an illegal S3 bucket name: bundled-storage bucket creation fails silently (the `s3-init` container reports success), `sam-doctor` passes, and it surfaces only as a GWE startup-probe failure. Changing `namespaceId` later both re-prefixes broker topics **and** points SAM at fresh, empty databases, so choose it deliberately before the instance holds data you care about.
+> **On a shared broker, set `global.persistence.namespaceId` to a value no one else on that broker uses.** It prefixes Agent Mesh's broker topics and scopes its database (and, with bundled persistence, names its storage bucket), so the default `solace-agent-mesh` collides with any other default install — likely on Solace Cloud, where brokers are shared. Use lowercase letters, digits and hyphens (format rules: [helm-values.md](helm-values.md)), and pick it before the instance holds data: changing it later points Agent Mesh at fresh, empty databases.
 
 ### External broker
 
@@ -70,7 +70,7 @@ dataStores:
     applicationPassword: "your-application-password"
 ```
 
-- `port` defaults to `5432`. `adminUsername` / `adminPassword` are used by a DB-init container to create the application users and databases. `applicationPassword` is the shared password for all SAM database users (web UI, orchestrator, platform, agents) — required for external persistence.
+- `port` defaults to `5432`. `adminUsername` / `adminPassword` are used by a DB-init container to create the application users and databases. `applicationPassword` is the shared password for all Agent Mesh database users (web UI, orchestrator, platform, agents) — required for external persistence.
 - **Rotation warning:** the init container creates users only if they don't already exist; it does NOT change an existing user's password. To rotate, set a new `global.persistence.namespaceId` (creates fresh users and databases) or change the password directly in the database.
 - Supabase pooler users: also set `dataStores.database.supabaseTenantId` to the project ID.
 
@@ -110,6 +110,7 @@ ingress:
 ```
 
 - `sam.dnsName` is the external hostname; it drives the host portion of every emitted URL, including the OIDC redirect URI. `ingress.host` (defaults to empty) is the Ingress rule's host — set it, usually to the same value as `sam.dnsName`. `ingress.className` is `nginx`, `alb`, `traefik`, or `gce`.
+- Deploys and updates of agents, workflows, and entrypoints, and rollbacks of agents and workflows, are synchronous: each stops the running instance and then starts the new one, and each step can take up to 60 seconds. A failed workflow deployment rolls back to the last good one, which takes at least another 60 seconds, and more for a workflow with several instances. Set the request and idle timeouts on the ingress controller and on any load balancer in front of Agent Mesh to at least 120 seconds (at least 180 seconds to cover a failed workflow deployment, and higher for a workflow with several instances), or a slow deploy is cut off before Agent Mesh answers.
 
 ### OIDC + RBAC
 
@@ -148,9 +149,12 @@ dataStores:
       enabled: true
 samDeployment:
   serviceAccount:
+    name: "sam-solace-agent-mesh-sa"
     annotations:
       eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/my-sam-role"
 ```
+
+GWE, AWE and STR share this one service account (default `<release>-solace-agent-mesh-sa`). `serviceAccount.name` is required whenever `serviceAccount.annotations` or `dataStores.objectStorage.workloadIdentity.enabled` is set; the render fails without it. Upgrading a release whose cloud identity trusts the former per-component `-gwe-sa` name: set `name` to that former name (the render error prints it), or re-point the cloud identity at the new name.
 
 Per-cloud service-account annotation:
 
@@ -159,6 +163,24 @@ Per-cloud service-account annotation:
 - `iam.gke.io/gcp-service-account` (GCP)
 
 Omit the static credentials (`accessKey` / `secretKey`, `accountKey`, or `credentialsJson`) when workload identity is enabled.
+
+## Azure Workload Identity for models
+
+To let Microsoft Foundry (`azure_openai`) models sign in to Azure without a stored key:
+
+```yaml
+samDeployment:
+  serviceAccount:
+    name: "sam-solace-agent-mesh-sa"
+  azureWorkloadIdentity:
+    enabled: true
+    # audience: api://AzureADTokenExchange   # default; ignored when Microsoft's webhook mounts the token
+```
+
+- The chart mounts a projected token into GWE/AWE/STR and sets `SAM_AZURE_WORKLOAD_IDENTITY_ENABLED=true` and `AZURE_FEDERATED_TOKEN_FILE`. If the pods carry `azure.workload.identity/use: "true"` (Azure Blob workload identity, or `podLabels`), the webhook supplies the token and the chart sets only the flag.
+- Enable only in a namespace that runs one organization's Agent Mesh: any pod running as the service account can sign in as every identity that trusts it.
+- The cluster's service account issuer must be publicly reachable; any Kubernetes cluster works (AKS, EKS, GKE, others), no Azure webhook needed. The Azure identity then needs a federated credential for that issuer, `system:serviceaccount:<namespace>:<service-account>`, and the audience; the **Models** form shows all four values. Model setup lives in `sam-author-agent` / `sam-declarative-config`.
+- `podLabels` values must be strings (quote `"true"`).
 
 ## Trust custom CA certificates
 
@@ -203,9 +225,11 @@ Tip: use `extraSecretEnvironmentVars` to source env vars from existing Kubernete
 ```bash
 kubectl get pods -n sam -l app.kubernetes.io/instance=sam -w
 curl -s https://sam.example.com/health
-curl -s https://sam.example.com/api/v1/platform/health
+curl -s https://sam.example.com/api/v2/platform/health
 kubectl logs -n sam -l app.kubernetes.io/instance=sam --tail 200
 ```
+
+A `404` from `/api/v2/platform/health` while `/health` is OK means the release is older than 2.542 and does not serve them, not that the platform is down; check `/api/v1/platform/health` instead. A `sam` CLI newer than the server stops with an "upgrade Agent Mesh" message for the same reason, and a CLI older than the server gets `410 Gone` on the `/api/v1/platform` routes that moved to `/api/v2`; keep the CLI and the server on the same release.
 
 The Console at `https://<your-dns-name>` redirects to your IdP for login.
 

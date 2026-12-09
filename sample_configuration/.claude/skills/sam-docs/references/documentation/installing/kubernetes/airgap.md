@@ -1,12 +1,15 @@
 ---
+published: true
 title: Installing in an Air-Gapped Environment
 description: Deploy Agent Mesh on Kubernetes in disconnected environments by obtaining the delivery package, loading images into a private registry, and installing without internet access.
 sidebar_position: 353
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Installing in an Air-Gapped Environment
 
-This guide covers deploying Agent Mesh in a Kubernetes environment that has no outbound internet access. You obtain the container images and Helm chart on a machine with internet access, transfer them to your private registry, and install from there.
+This guide covers deploying Solace Agent Mesh in a Kubernetes environment that has no outbound internet access. You obtain the container images and Helm chart on a machine with internet access, transfer them to your private registry, and install from there.
 
 ## Prerequisites
 
@@ -39,6 +42,7 @@ These are the outbound connections the cluster makes on behalf of Agent Mesh. Ea
 | External database (PostgreSQL) | 5432 | Production only. |
 | External object store (S3-compatible) | 443 (HTTPS) | Production only. Use the port your endpoint exposes. |
 | OIDC or OAuth identity provider | 443 (HTTPS) | When you enable authentication. |
+| Model Context Protocol (MCP) servers, OpenAPI specification hosts, and external agents with their token endpoints | As configured | When you add them. The Platform service connects to these hosts directly, not through a proxy. |
 
 An evaluation install opens only the private registry and the LLM endpoint, because it runs the embedded event broker and bundled persistence inside the cluster. A production install adds the external event broker, database, and object store, plus the identity provider when authentication is enabled.
 
@@ -52,6 +56,18 @@ environmentVariables:
 
 The chart's default `NO_PROXY` excludes only in-cluster traffic—the embedded event broker, database, and object store, which an evaluation install reaches over cluster-internal addresses. A production install that puts an external event broker, database, or object store behind the same forward proxy must extend `NO_PROXY` with those services' hostnames, so the cluster reaches them directly instead of through the proxy.
 
+:::note
+The Platform service does not use the proxy when it discovers tools from an MCP server, reads an OpenAPI specification URL, or fetches an external agent's agent card and its OAuth 2.0 client-credentials token. It connects to those hosts directly, so these fetches fail for a host that you can reach only through the proxy. The Platform service also blocks loopback and private-network addresses by default. In an air-gapped cluster, the hosts inside your network usually have private addresses.
+:::
+
+:::warning
+To allow private-network addresses, set `SAM_PLATFORM_ALLOW_PRIVATE_MCP` to `"true"` under `environmentVariables`. The setting applies to the whole Platform service, so anyone who can view connectors, or add or edit connectors or external agents, can then make it fetch any loopback or private-network address, including services in the same pod and in your internal network. Set it only when you trust everyone who has those permissions with access to your internal network. Link-local and cloud metadata addresses stay blocked whether or not you set it.
+:::
+
+The deployment makes no outbound connection for licensing, usage reporting, product analytics, or update checks. Every outbound connection the deployment makes to a service you operate is listed in the preceding egress table. The Agent Mesh container images and Helm chart do not include product analytics, so you do not need to turn anything off in the cluster.
+
+To turn off product analytics in a desktop bundle build, see [Product Analytics](../desktop.md#product-analytics).
+
 ### Ingress (Inbound to the Cluster)
 
 These are the connections that users and clients make to reach the Console and its APIs.
@@ -62,8 +78,6 @@ These are the connections that users and clients make to reach the Console and i
 | Users (HTTPS) | 443 | 8443 |
 
 The HTTPS port is added when you enable TLS on the service. You open the port on the ingress controller or load balancer that fronts the deployment, not on the cluster itself: the Console containers listen on 8080 and 8443 internally, and your edge forwards to them. The externally reachable port is therefore whichever one your ingress or load balancer terminates—commonly 443. NodePort exposure instead assigns ports in the 30000–32767 range. For the access methods and ingress values, see [Installing Kubernetes for Production](./production.md). An evaluation install reaches the Console through a port-forward and needs no inbound port opened.
-
-Agent Mesh does not phone home: it makes no connection to Solace or to any model vendor for licensing, telemetry, or update checks.
 
 ## Stage the Container Images
 
@@ -145,10 +159,10 @@ Verify an air-gapped deployment the same way as a connected install. Check the e
 
 ```bash
 curl -s https://<your-dns-name>/health
-curl -s https://<your-dns-name>/api/v1/platform/health
+curl -s https://<your-dns-name>/api/v2/platform/health
 ```
 
-Both endpoints return a successful response when Agent Mesh is running correctly. A production install reaches these endpoints through its ingress hostname. An evaluation install reaches them through a port-forward to the Console service.
+Both endpoints return a successful response when Agent Mesh is running correctly. A production install reaches these endpoints through its ingress hostname. An evaluation install reaches them through a port-forward to the Console service. If `/health` succeeds but the platform endpoint returns `404 Not Found`, your release does not serve `/api/v2/platform/`. Upgrade Agent Mesh, or check `/api/v1/platform/health` instead.
 
 Confirm the Console loads, the event broker connection succeeds in the logs, and a test message in Chat returns a response. These checks are the same as a connected install. For an evaluation install, see [Kubernetes Quick Start](./quickstart.md). For a production install, see [Installing Kubernetes for Production](./production.md).
 

@@ -2,9 +2,9 @@
 
 The agent validates its final answer against a JSON Schema and retries on mismatch — first-class runtime support, not prompt engineering. Use when a program (script, workflow node, downstream service) consumes the agent's answer.
 
-## There is NO builder-UI control for this (verified 2026-06)
+## There is no form control for this in the manual editor (verified 2026-10)
 
-Do not invent one, and do not invent a `structured_output:` YAML block. The real surface, capability level:
+Do not invent one, and do not invent a `structured_output:` YAML block. The **Quick Build chat** can set it: it saves `input_schema`, `output_schema` and `validation_max_retries` for each agent it writes, replaces a schema whole rather than merging it, and removes a stored one when the artifact states `null`. The real surface, capability level:
 
 - **Platform API / declarative config**: the agent's `additionalConfigurations` keys **`inputSchema`**, **`outputSchema`**, **`validationMaxRetries`** (validate-and-retry enforcement; default 2 retries). Schemas are standard JSON Schema objects.
 - **Runtime YAML**: `input_schema` / `output_schema` on the agent. Exact spelling and placement: `sam-declarative-config`.

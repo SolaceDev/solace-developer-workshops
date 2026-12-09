@@ -17,6 +17,22 @@ drops the fields at apply time, surfacing as a misleading 422.
 > that omits it with HTTP 422 `system prompt is required for standard
 > agents`. Always set `spec.systemPrompt`; its length is bounded by the platform's `agent_instruction_min_chars` and `agent_instruction_max_chars` (1 and 32000 by default).
 
+> **Removing toolset or skill settings clears them.** An agent's
+> `spec.toolsetConfigs` and `spec.skillConfigs` are the whole stored set: take
+> an entry, or the whole key, out of the YAML and the next `apply` clears it
+> on the platform, including settings saved in the UI, and redeploys the
+> agent. When the whole key goes, the plan row says so, e.g.
+> `update + deploy (clears toolsetConfigs)`, with a matching warning in
+> `diagnostics`. When only some entries go, the row is a plain update, and
+> `plan -v` shows which toolset or skill names lose their settings (names
+> only, never values). To keep them, declare the blocks in the file before
+> applying. Secret keys are the exception inside an entry that stays: a secret
+> key removed from a tool block that is still present keeps its stored value.
+> Setting it to `""` keeps the stored value too, for a built-in tool
+> credential and for a package secret that is declared required or has no
+> default; only an optional package secret (one with a default) is cleared by
+> `""`.
+
 ## `additionalConfigurations` — catch-all (and its forbidden keys)
 
 `additionalConfigurations` is a free-form object for agent config keys the
@@ -83,6 +99,27 @@ skills:
     outputModes: [text, application/json]
 ```
 
+## Built-in prompt and the file tools
+
+The agent's LLM gets a short system prompt: your `systemPrompt`, a few
+working rules, and the tool and peer definitions, without built-in examples,
+template and embed instructions or planning guidance. Tool results up to
+8 KiB come back inline; a larger result is saved as an artifact and the agent
+gets a reference to it.
+
+Every agent also gets the artifact and data-analysis tools, so it can read
+those saved results and the files users upload, and turn them into files. To
+leave them out of an agent, set `autoInjectArtifactTools: false` or
+`autoInjectDataAnalysisTools: false`.
+
+The embed, `artifact_content` and template guides follow the file tools: an
+agent that can read saved results gets them, and the template guide only when
+the user's gateway shows templates. Any of these can be set explicitly under
+`additionalConfigurations`, and a value you set always wins:
+`enableExamples`, `enableTemplateInstructions`, `enableEmbedResolution`,
+`enableArtifactContentInstruction`, `headless`,
+`autoInjectArtifactTools` and `autoInjectDataAnalysisTools`.
+
 ## `additionalConfigurations.agentCard.priority` — chat picker order
 
 Integer sort weight for the chat agent dropdown. Higher wins. The
@@ -138,19 +175,18 @@ Authoring fields for the "agent" resource.
 | `description` | `string` | yes | len 10–1000 | (no description) |
 | `systemPrompt` | `string` | yes |  | SystemPrompt is the agent's base instructions. Required for standard agents (the only supported type today): a create or update that omits it is rejected with HTTP 422 "system prompt is required for standard agents". Length is bounded by agent_instruction_min_chars and agent_instruction_max_chars in the platform config (1 and 32000 by default), counted in characters rather than bytes. |
 | `type` | `string` |  | one of: standard | (no description) |
-| `skills` | `list<object>` | yes | max 20 | (no description) |
-| `skillRefs` | `list<string>` | yes |  | (no description) |
-| `skillIds` | `list<string>` | yes |  | (no description) |
-| `toolsets` | `list<string>` | yes |  | (no description) |
+| `skills` | `list<object>` |  | max 20 | (no description) |
+| `skillRefs` | `list<string>` |  |  | (no description) |
+| `skillIds` | `list<string>` |  |  | (no description) |
+| `toolsets` | `list<string>` |  |  | (no description) |
 | `toolsetExcludedTools` | `object` |  |  | (no description) |
 | `toolsetConfigs` | `list<object>` |  |  | (no description) |
 | `skillConfigs` | `list<object>` |  |  | (no description) |
-| `connectors` | `list<string>` | yes | max 5 | (no description) |
-| `inputModes` | `list<string>` | yes |  | (no description) |
-| `outputModes` | `list<string>` | yes |  | (no description) |
+| `connectors` | `list<string>` |  | max 5 | (no description) |
+| `inputModes` | `list<string>` |  |  | (no description) |
+| `outputModes` | `list<string>` |  |  | (no description) |
 | `modelProvider` | `list<string>` |  |  | (no description) |
 | `additionalConfigurations` | `object` |  |  | AdditionalConfigurations is a JSON-object catch-all for agent config keys that have no dedicated field, written in camelCase (e.g. supportsStreaming, agentCardPublishing.intervalSeconds). Size, depth and key collisions are checked at create/update time, and known keys are type-checked. Authored values are deep-merged into the deploy-time YAML. Forbidden keys, rejected with HTTP 422: `tools` (computed by the platform from spec.toolsets at deploy time. Declare built-in toolset IDs under spec.toolsets instead), plus any key that duplicates a structured field above. The runtime `tools:` / `group_name` shape from the AWE agent YAML does NOT belong here. |
-| `deploy` | `boolean` | yes |  | (no description) |
 
 ## Example
 
@@ -161,17 +197,16 @@ description: "Example agent description (replace me)."
 spec:
   systemPrompt: "Example system prompt. Replace with the agent's real instructions. Example system prompt. Replace with the agent's real instructions. "
   # optional: type: "standard"
-  skills: []  # see schema for element shape
-  skillRefs: []
-  skillIds: []
-  toolsets: []
+  # optional: skills: []  # see schema for element shape
+  # optional: skillRefs: []
+  # optional: skillIds: []
+  # optional: toolsets: []
   # optional: toolsetExcludedTools: {}
   # optional: toolsetConfigs: []  # see schema for element shape
   # optional: skillConfigs: []  # see schema for element shape
-  connectors: []
-  inputModes: []
-  outputModes: []
+  # optional: connectors: []
+  # optional: inputModes: []
+  # optional: outputModes: []
   # optional: modelProvider: []
-  # optional: additionalConfigurations: null  # value of type object
-  deploy: false
+  # optional: additionalConfigurations: {}
 ```

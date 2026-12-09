@@ -3,6 +3,8 @@ published: true
 title: Troubleshooting Your Installation
 description: Common installation and startup failure modes, how to diagnose them, and how to prevent them.
 sidebar_position: 380
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Troubleshooting Your Installation
@@ -15,7 +17,7 @@ Two preparation steps make every scenario faster to diagnose:
 - Know which `/health` endpoint is which. The entrypoint proxy `/health` endpoint returns `200 OK` with a JSON body (`{"status":"A2A Web UI Backend is running"}`) as long as the HTTP listener is up, so it is not diagnostic. The dedicated workload health server returns a JSON envelope with the failing component name, and it is the endpoint to point Kubernetes probes at. For more information, see [Monitoring Your Deployment](./monitor.md).
 
 :::warning
-Agent Mesh does not strict-decode YAML at the file-parse stage, so an unknown or misspelled key is silently dropped. A typo on `agent_name` does not appear as an "unknown field" error. It appears later as a "missing required `agent_name`" error. When a value seems to be ignored, check the key spelling first.
+Solace Agent Mesh does not strict-decode YAML at the file-parse stage, so an unknown or misspelled key is silently dropped. A typo on `agent_name` does not appear as an "unknown field" error. It appears later as a "missing required `agent_name`" error. When a value seems to be ignored, check the key spelling first.
 :::
 
 ## Agent Mesh Does Not Start
@@ -97,31 +99,6 @@ A workload reports a confusing downstream error, such as "broker_url is required
 
 - To prevent this failure, treat every `${VAR}` placeholder in production YAML as a required variable and document each one in the deployment runbook. For the list of secret-bearing variables, see [Managing Secrets](../administering/secrets-management.md).
 
-### The Tool Binary Is Not Found or Not Executable
-
-A workload exits at startup with an error such as:
-
-```text
-spawn /opt/sam/bin/sam-awe: no such file or directory
-spawn /opt/sam/bin/sam-awe: permission denied
-```
-
-For tool binaries that run in the Secure Tool Runtime, the error takes this form:
-
-```text
-executable "pptx-tool" not found in /opt/sam/builtin-tools or /opt/sam/builtin-tools/python/bin/
-```
-
-- Read the resolved path in the error. Confirm that the file exists and is executable:
-
-  ```bash
-  ls -l /opt/sam/bin/sam-awe
-  ```
-
-  In Kubernetes, the path is inside the container image. Exec into a running container or use `kubectl debug` to inspect it.
-- Use an absolute path in `app_exec` that matches what is in the container image. Do not rely on `$PATH` resolution inside a container that may not have a shell.
-- To prevent this failure, pin every `app_exec` value to an absolute path. For Go-built tool binaries, place them in `/opt/sam/builtin-tools/`, the path the bundled image uses, or set the search path explicitly through the relevant `tool_config` field.
-
 ### Duplicate Agent Name or Entrypoint ID
 
 When two app blocks declare the same name, startup fails with an error such as:
@@ -143,11 +120,11 @@ instance "my_gateway" already exists
 
 ## Cannot Connect to the Event Broker
 
-The following scenarios cause a workload to fail before startup finishes because it cannot reach or authenticate to the event broker. In each case the dedicated workload health server is unreachable, because startup never finished. These scenarios do not apply to the desktop bundle, which runs an embedded event broker.
+The following scenarios stop a workload before startup finishes because it cannot reach or authenticate to the event broker. These scenarios do not apply to the desktop bundle, which runs an embedded event broker.
 
 ### Event Broker Connection Refused at Boot
 
-The workload exits early with one of the following errors:
+The Entrypoint Executor, the Agent-Workflow Executor, and the Secure Tool Runtime retry the connection every 5 seconds for up to 30 minutes and log `broker connect failed, retrying` with the error on each attempt. While a workload retries, its dedicated workload health server returns HTTP 503 on `/ready`, so the workload receives no traffic. After 30 minutes the workload exits with one of the following errors. Other workloads exit at once with the same errors:
 
 ```text
 solace broker: connect to tcps://broker.example.com:55443: <wrapped error>
@@ -171,7 +148,7 @@ For a mid-task drop after the event broker was previously reachable, see [Troubl
 
 ### Event Broker Authentication Failure at Boot
 
-The workload exits with the same `solace broker: connect to <url>: <wrapped error>` envelope, but the wrapped error names authentication or the Message VPN:
+The workload exits at once, without retrying, with the same `solace broker: connect to <url>: <wrapped error>` envelope, but the wrapped error names authentication or the Message VPN:
 
 ```text
 solace broker: connect to tcps://broker.example.com:55443: Access denied
@@ -184,7 +161,7 @@ solace broker: connect to tcps://broker.example.com:55443: VPN not found
 
 ### Event Broker TLS Failure at Boot
 
-The connect error wraps a Transport Layer Security (TLS) handshake failure:
+The connect error wraps a Transport Layer Security (TLS) handshake failure. The Entrypoint Executor, the Agent-Workflow Executor, and the Secure Tool Runtime retry this error for up to 30 minutes, as they do for a refused connection:
 
 ```text
 solace broker: connect to tcps://broker.example.com:55443: tls: failed to verify certificate: x509: certificate signed by unknown authority
@@ -198,8 +175,8 @@ Other TLS failures appear as `certificate has expired`, `x509: certificate is no
   openssl s_client -connect broker.example.com:55443 -showcerts < /dev/null
   ```
 
-  Compare the issuer to the trust store the workload is configured to use. On Linux containers, the trust store is typically `/etc/ssl/certs/`. The `tcps://` and `wss://` event broker URL schemes pull from `SOLACE_TLS_TRUST_STORE_DIR` or the default Linux trust path.
-- Mount the missing certificate authority (CA) into the workload trust store. For a private CA, set `SOLACE_TLS_TRUST_STORE_DIR` to the directory that holds the PEM bundle.
+  Compare the issuer to the truststore the workload is configured to use. On Linux containers, the truststore is typically `/etc/ssl/certs/`. The `tcps://` and `wss://` event broker URL schemes pull from `SOLACE_TLS_TRUST_STORE_DIR` or the default Linux trust path.
+- Mount the missing certificate authority (CA) into the workload truststore. For a private CA, set `SOLACE_TLS_TRUST_STORE_DIR` to the directory that holds the PEM bundle.
 - On macOS hosts, set `SOLACE_TLS_TRUST_STORE_DIR` explicitly. The Solace messaging SDK uses OpenSSL, which cannot read the macOS Keychain. For more information about the full TLS setup, see [Configuring TLS](../administering/tls.md).
 
 ## Session-Store Database Fails at Boot
@@ -446,7 +423,7 @@ A liveness or readiness probe fails. In other cases a probe passes even though t
 To resolve this issue:
 
 - Point Kubernetes probes at the dedicated workload health server, not the entrypoint proxy. The proxy `/health` on the request-path port (8800 by default) returns `ok` whenever the HTTP listener is up, so it cannot report an unhealthy component.
-- Confirm the probe port matches the workload: the Entrypoint Executor on 9090, the Agent-Workflow Executor on 8090, the Platform service on 9091, and the Secure Tool Runtime on 8090.
+- Confirm the probe port matches the workload: the Entrypoint Executor on 9090, the Agent-Workflow Executor on 8090, and the Secure Tool Runtime on 8090.
 - Read the `/ready` response. Its `checks` object reports `phase` and `broker`, which name the dependency that keeps the component from becoming ready.
 
 ### The Aggregator Does Not Parse Log Fields

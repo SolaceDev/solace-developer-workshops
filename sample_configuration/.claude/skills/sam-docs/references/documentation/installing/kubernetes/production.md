@@ -1,12 +1,15 @@
 ---
+published: true
 title: Installing Kubernetes for Production
 description: Full production Kubernetes deployment with external event broker, managed databases, object storage, OIDC authentication, TLS, and RBAC.
 sidebar_position: 352
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Installing Kubernetes for Production
 
-This guide covers a full production deployment of Agent Mesh on Kubernetes. Unlike the Quick Start, this deployment uses an external Solace event broker, external persistent storage, TLS, and authentication. Complete [Before You Begin](../before-you-begin.md) and the [Kubernetes Quick Start](./quickstart.md) before following this guide.
+This guide covers a full production deployment of Solace Agent Mesh on Kubernetes. Unlike the Quick Start, this deployment uses an external Solace event broker, external persistent storage, TLS, and authentication. Complete [Before You Begin](../before-you-begin.md) and the [Kubernetes Quick Start](./quickstart.md) before following this guide.
 
 ## Prerequisites
 
@@ -16,7 +19,8 @@ Before you begin, make sure you have the following:
 - Cluster nodes that provide at least 4 vCPU and 16 GiB of allocatable memory for the Entrypoint Executor, Agent-Workflow Executor, and Secure Tool Runtime workloads. The external layout in this guide removes the embedded event broker and datastores, so the cluster carries only the Agent Mesh workloads. For full sizing guidance and per-agent capacity planning, see [Compute Resources](./compute-resources.md).
 - `kubectl` installed and configured to talk to your cluster.
 - The Helm command-line interface (CLI) version 3.0 or later.
-- The Agent Mesh Helm chart archive (`solace-agent-mesh-<version>.tar.gz`) and the image pull credentials file (`sam-pull-credentials.json`). Solace provides both. For how to download the chart, see [Obtain the Delivery Package](../before-you-begin.md#obtain-the-delivery-package). The credentials file is provided separately.
+- The Agent Mesh Helm chart archive (`solace-agent-mesh-<version>.tar.gz`). For how to download it, see [Obtain the Delivery Package](../before-you-begin.md#obtain-the-delivery-package).
+- The image pull credentials file (`sam-pull-credentials.json`), required for a connected install. Solace issues this to your organization as part of onboarding to Agent Mesh; if you do not have it, see [Image Pull Credentials](../before-you-begin.md#image-pull-credentials). For an air-gapped install, see [Installing in an Air-Gapped Environment](./airgap.md).
 - An external Solace event broker (Solace Cloud or self-managed). You need the secured Solace Message Format (SMF) connection URL, the Message VPN name, a client username, and a password.
 - A managed PostgreSQL database for session storage, with admin credentials that can create databases and users.
 - An S3-compatible object store for artifact storage. AWS S3, Azure Blob Storage, and Google Cloud Storage are supported.
@@ -27,7 +31,7 @@ Before you begin, make sure you have the following:
 The chart does not require any specific admission controllers. Before it creates any workload pods, the chart runs a `sam-doctor` pre-install check and template-time cluster resource checks that confirm the referenced Secrets, ConfigMaps, StorageClass, and IngressClass exist.
 
 :::note Cluster Resource Checks Need Read Access
-The template-time checks require `get` RBAC on the cluster resources they look up. If the install service account lacks that access, set `validations.clusterResourceChecks: false` in your values file. For how to read the pre-install check output, see [Kubernetes Installation Issues](../troubleshoot.md#kubernetes-installation-issues).
+The template-time checks require `get` RBAC on the cluster resources they look up. If the Kubernetes identity that runs the install (a user or a service account) lacks that access, set `validations.clusterResourceChecks: false` in your values file. For how to read the pre-install check output, see [Kubernetes Installation Issues](../troubleshoot.md#kubernetes-installation-issues).
 :::
 
 ## Configure Your Helm Values
@@ -152,6 +156,10 @@ The chart defaults deploy an embedded event broker and bundled PostgreSQL and ob
    | `ingress.className` | Ingress controller class name, for example `nginx`, `alb`, or `traefik`. |
    | `ingress.tls` | TLS configuration. Each entry triggers HTTPS URL generation, which OIDC redirects require. TLS terminates at the ingress. |
 
+   :::note Set Ingress and Load Balancer Timeouts to at Least 120 Seconds
+   Deploying or updating an agent, workflow, or entrypoint, and rolling back an agent or workflow, through the management API is synchronous: Agent Mesh stops the running instance and then starts the new one, and each step can take up to 60 seconds. A request can therefore take 120 seconds (2 minutes) or longer to return. A failed workflow deployment also rolls back to the last good deployment, which adds at least another 60 seconds, and more for a workflow with several instances, because each instance is started in turn. Set the request and idle timeouts on your ingress controller and on any load balancer in front of Agent Mesh to at least 120 seconds, or to at least 180 seconds to cover a failed workflow deployment, and higher for a workflow with several instances.
+   :::
+
 7. Enable OIDC authentication and RBAC:
 
    ```yaml
@@ -200,11 +208,24 @@ dataStores:
       enabled: true
 samDeployment:
   serviceAccount:
+    name: "sam-solace-agent-mesh-sa"
     annotations:
       eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/my-sam-role"
 ```
 
+The `name` in this example is the name that the chart gives the Kubernetes service account for a release named `sam` when `samDeployment.serviceAccount.name` is empty.
+
 Set the service account annotation for your cloud provider: `eks.amazonaws.com/role-arn` for AWS IRSA, `azure.workload.identity/client-id` for Azure Workload Identity, or `iam.gke.io/gcp-service-account` for GCP Workload Identity. Omit the static credentials (`accessKey` and `secretKey`, `accountKey`, or `credentialsJson`) for the storage type you use.
+
+The Entrypoint Executor, Agent-Workflow Executor, and Secure Tool Runtime pods share one Kubernetes service account, so grant your cloud identity to that service account. Set `samDeployment.serviceAccount.name` whenever you set service account annotations or `dataStores.objectStorage.workloadIdentity.enabled`. Without it, the chart fails to render.
+
+:::warning Upgrading a Release That Already Uses Workload Identity
+Chart versions earlier than 2.2.0 created a separate Kubernetes service account for each workload when `samDeployment.serviceAccount.name` was empty. When you upgrade such a release, the chart fails to render, and the error message names two service accounts. To keep your existing cloud identity working, set `samDeployment.serviceAccount.name` to the former Entrypoint Executor service account, such as `sam-solace-agent-mesh-gwe-sa` for a release named `sam`. Otherwise, set it to the new shared service account, such as `sam-solace-agent-mesh-sa`, and grant your cloud identity to that service account.
+:::
+
+### Authenticate Models with Azure Workload Identity
+
+To let models in Microsoft Foundry (formerly Azure OpenAI) sign in without a stored key, enable Azure Workload Identity for models with `samDeployment.azureWorkloadIdentity.enabled`. For more information, see [Authenticating Models with Azure Workload Identity](../../building/models/azure-workload-identity.md).
 
 ### Trust Custom CA Certificates
 
@@ -278,10 +299,10 @@ Confirm that each component is healthy and reachable before you route traffic to
 
    ```bash
    curl -s https://sam.example.com/health
-   curl -s https://sam.example.com/api/v1/platform/health
+   curl -s https://sam.example.com/api/v2/platform/health
    ```
 
-   Both endpoints return a successful response when Agent Mesh is running correctly.
+   Both endpoints return a successful response when Agent Mesh is running correctly. If `/health` succeeds but the platform endpoint returns `404 Not Found`, your release does not serve `/api/v2/platform/`. Upgrade Agent Mesh, or check `/api/v1/platform/health` instead.
 
 2. Open the Console at `https://your-dns-name`. You are redirected to your identity provider. After you sign in, the Console loads.
 

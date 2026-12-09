@@ -3,11 +3,13 @@ published: true
 title: Microsoft Teams Entrypoints
 description: Connect Agent Mesh to Microsoft Teams so users can drive agents from personal chats, group chats, and team channels through a Teams bot.
 sidebar_position: 1
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Microsoft Teams Entrypoints
 
-A Microsoft Teams entrypoint connects Agent Mesh to Microsoft Teams as a bot. Users interact with the bot in personal chats, group chats, and team channels; the entrypoint dispatches each message to an agent and posts the agent's reply back in the same conversation. The entrypoint receives Teams activities as inbound webhooks from the Microsoft Bot Framework Connector service, so its host must be publicly reachable over HTTPS.
+A Microsoft Teams entrypoint connects Solace Agent Mesh to Microsoft Teams as a bot. Users interact with the bot in personal chats, group chats, and team channels; the entrypoint dispatches each message to an agent and posts the agent's reply back in the same conversation. The entrypoint receives Teams activities as inbound webhooks from the Microsoft Bot Framework Connector service, so its host must be publicly reachable over HTTPS.
 
 This page covers creating and managing Teams entrypoints from the **Entrypoints** page in the Agent Mesh UI. For the shared model that every entrypoint type follows (deployment lifecycle, status fields, credentials, and RBAC), see [Configuring Entrypoints](../index.md). To define the same entrypoint as version-controllable YAML instead, see [Microsoft Teams Entrypoints with the CLI](./cli.md).
 
@@ -197,11 +199,11 @@ sequenceDiagram
 
 ## Identity in Channels
 
-In a **1:1 direct message**, a Teams request runs as the real user, and that user's own RBAC scopes apply. In a **shared channel** (a channel or group chat), it runs instead as the entrypoint's system user — a confused-deputy protection, so a task in a shared space cannot act with the asker's personal credentials or reach their private data.
+In a **1:1 direct message**, a Teams request runs as the real user, and that user's own RBAC scopes apply. In a **shared channel** (a channel or group chat), it runs instead as the entrypoint's service account — a confused-deputy protection, so a task in a shared space cannot act with the asker's personal credentials or reach their private data.
 
-Set `run_as` to the system user that shared-channel messages run as — `default` for the built-in default, or a custom scoped one. With no `run_as` configured, shared-channel messages still run as the built-in default system user, which can invoke any agent or workflow that does not declare `required_scopes` — leaving `run_as` empty widens what a shared channel can reach rather than restricting it. Set `use_user_identity_in_channels: true` to opt out and run shared-channel messages as the real user as well.
+Set `run_as` to the service account that shared-channel messages run as — `default` for the built-in default, or a custom scoped one. With no `run_as` configured, shared-channel messages still run as the built-in default service account, which can invoke any agent or workflow that does not declare `required_scopes` — leaving `run_as` empty widens what a shared channel can reach rather than restricting it. Set `use_user_identity_in_channels: true` to opt out and run shared-channel messages as the real user as well.
 
-Addressing a specific agent by name (an `@mention` of a discovered agent) routes directly to that agent, bounded by the system user's scopes — so if you need to limit which agents a shared channel can reach, point `run_as` at a scoped custom system user rather than the permissive `default`. See [Machine Entrypoints and System Users](../../../administering/enabling-rbac.md#machine-entrypoints-and-system-users).
+Addressing a specific agent by name (an `@mention` of a discovered agent) routes directly to that agent, bounded by the service account's scopes — so if you need to limit which agents a shared channel can reach, point `run_as` at a scoped custom service account rather than the permissive `default`. See [Machine Entrypoints and Service Accounts](../../../administering/enabling-rbac.md#machine-entrypoints-and-service-accounts).
 
 ## Managing Teams Entrypoints
 

@@ -3,11 +3,13 @@ published: true
 title: Helm Values Reference
 description: Complete reference for the Agent Mesh Helm chart values, covering global settings, core configuration, external datastores, networking, deployment, and bundled components.
 sidebar_position: 1070
+type: reference
+tags: [product:agent-mesh]
 ---
 
 # Helm Values Reference
 
-This page lists the configuration values for the Agent Mesh Helm chart. The chart `values.yaml` works out of the box for a Quick Start deployment and is configured for production by overriding the values in this reference. For the production workflow, see [Installing Kubernetes for Production](../installing/kubernetes/production.md). For evaluation, see [Kubernetes Quick Start](../installing/kubernetes/quickstart.md).
+This page lists the configuration values for the Solace Agent Mesh Helm chart. The chart `values.yaml` works in its default configuration for a Quick Start deployment and is configured for production by overriding the values in this reference. For the production workflow, see [Installing Kubernetes for Production](../installing/kubernetes/production.md). For evaluation, see [Kubernetes Quick Start](../installing/kubernetes/quickstart.md).
 
 The chart `values.yaml` carries inline documentation for every value. Consult it alongside this reference when you build an overrides file.
 
@@ -19,7 +21,7 @@ Settings that apply across all chart components.
 |---|---|---|---|
 | `global.broker.embedded` | bool | `true` | Deploy a single-node Solace event broker alongside Agent Mesh. Set to `false` for production and configure the external event broker. |
 | `global.persistence.enabled` | bool | `true` | Deploy bundled persistence with in-cluster PostgreSQL and SeaweedFS. Set to `false` for production and configure external datastores. |
-| `global.persistence.namespaceId` | string | `"solace-agent-mesh"` | Identifier for database and user scoping. Set to a unique value per installation to avoid topic collisions. |
+| `global.persistence.namespaceId` | string | `"solace-agent-mesh"` | Identifier for database and user scoping. With bundled persistence, it also names the object storage buckets (`<namespaceId>` and `<namespaceId>-connector-specs`). Use 3 to 40 characters: start with a lowercase letter, use only lowercase letters, digits, and dashes, and end with a letter or digit. Set to a unique value per installation to avoid topic collisions. |
 | `global.imageRegistry` | string | `"gcr.io/gcp-maas-prod"` | Container registry for all images. Set to your internal registry for air-gapped environments. |
 | `global.imagePullSecrets` | list | `[]` | Image pull secrets applied to all pods. Required when using a private registry. Mutually exclusive with `global.imagePullKey`. |
 | `global.imagePullKey` | string | `""` | Docker config JSON for private registry authentication. The chart creates a `kubernetes.io/dockerconfigjson` Secret from it. Apply with `--set-file`. Mutually exclusive with `global.imagePullSecrets`. |
@@ -29,7 +31,7 @@ Settings that apply across all chart components.
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `validations.clusterResourceChecks` | bool | `true` | Run template-time checks that referenced Secrets, ConfigMaps, StorageClass, and IngressClass exist before install. Requires `get` RBAC on those resources. Set to `false` if the install service account lacks that access. |
+| `validations.clusterResourceChecks` | bool | `true` | Run template-time checks that referenced Secrets, ConfigMaps, StorageClass, and IngressClass exist before install. Requires `get` RBAC on those resources. Set to `false` if the Kubernetes identity that runs the install (a user or a service account) lacks that access. |
 
 ## Core Agent Mesh Configuration
 
@@ -45,17 +47,13 @@ Application-level settings under the `sam` key.
 | `sam.fe.platformBaseUrl` | string | omitted | Override for the frontend platform API base URL. Same behavior as `sam.fe.apiBaseUrl`. |
 | `sam.sessionSecretKey` | string | `""` | Session secret key. Auto-generates on first install and stays stable across upgrades. Set explicitly for reproducibility across clusters. |
 | `sam.oauthProvider.providerName` | string | `""` | Name of the entry in the baked OIDC provider catalog. Empty falls back to the binary default. |
+| `sam.oauthProvider.claimKey` | string | `""` | Token claim that carries the user's group or role membership, and the deployment-wide default claim key for identity provider claim mappings (`rbacClaimMapping`). Empty falls back to the binary default, `groups`. Set to `roles` for Microsoft Entra app roles. |
 | `sam.oauthProvider.oidc.issuer` | string | `""` | OIDC issuer URL. |
 | `sam.oauthProvider.oidc.clientId` | string | `""` | OIDC client ID. |
 | `sam.oauthProvider.oidc.clientSecret` | string | `""` | OIDC client secret. |
+| `sam.oauthProvider.oidc.scopes` | list | `[]` | Scopes requested at OIDC login, one scope per entry. An empty list keeps the default scopes: `openid`, `email`, `profile`, and `offline_access`. A non-empty list replaces the default and must include `openid`. Agent Mesh 2.569.0 and later read the value; earlier images ignore it and request the default scopes. Chart 2.4.1 and later install Agent Mesh 2.569.0 or later; chart 2.4.0 accepts the value but installs an earlier image. For more information about the values Helm rejects, see [Requesting Additional Scopes](../administering/enabling-sso.md#requesting-additional-scopes). |
 | `sam.authenticationRbac.disableBuiltinRoles` | bool | `false` | Suppress the built-in `sam_admin` and `sam_user` role definitions. Required when migrating role definitions to database-managed RBAC. |
-| `sam.authenticationRbac.customRoles` | object | `{}` | Custom role definitions with fine-grained scopes. |
-| `sam.authenticationRbac.users` | list | Example admin and standard user | Static user-to-role assignments. |
-| `sam.authenticationRbac.idpClaims.enabled` | bool | `false` | Enable dynamic role assignment from identity provider claims. |
-| `sam.authenticationRbac.idpClaims.oidcProvider` | string | `"oidc"` | OIDC provider name for identity provider claims. |
-| `sam.authenticationRbac.idpClaims.claimKey` | string | `"groups"` | Claim key that holds group or role information. |
-| `sam.authenticationRbac.idpClaims.mappings` | object | `{}` | Map identity provider claim values to Agent Mesh roles. |
-| `sam.authenticationRbac.defaultRoles` | list | `["sam_user"]` | Roles assigned when no explicit match is found. |
+| `sam.authenticationRbac.users` | list | Example admin and standard user | Static user-to-role assignments. Manage custom roles, identity provider claim mappings, and default roles through `sam config apply`. For more information, see [RBAC Reference](./rbac-reference.md). |
 | `sam.taskLogging.enabled` | bool | `true` | Enable logging during task execution. |
 | `sam.taskLogging.logStatusUpdates` | bool | `true` | Log status updates during tasks. |
 | `sam.taskLogging.logArtifactEvents` | bool | `false` | Log artifact events. |
@@ -63,8 +61,6 @@ Application-level settings under the `sam` key.
 | `sam.taskLogging.maxFilePartSizeBytes` | int | `10240` | Maximum file part size to log, in bytes. |
 | `sam.taskLogging.hybridBuffer.enabled` | bool | `true` | Enable the hybrid buffer for task logging. |
 | `sam.taskLogging.hybridBuffer.flushThreshold` | int | `10` | Flush threshold for the hybrid buffer. |
-| `sam.featureEnablement.showThinkingContent` | bool | `true` | Show model thinking content. |
-| `sam.featureEnablement.autoTitleGeneration` | bool | `false` | Enable automatic session title generation. |
 
 ## Event Broker
 
@@ -110,7 +106,7 @@ Credentials and endpoints for built-in tools and the bundled agent extras. Empty
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `extraSecretEnvironmentVars` | list | `[]` | Load credentials from existing Kubernetes Secrets. Each entry sets `envName`, `secretName`, and `secretKey`. |
-| `environmentVariables` | object | `NO_PROXY` and feature flags | Inject custom non-secret environment variables into the Agent Mesh containers. Values render into a ConfigMap in plaintext, so use `extraSecretEnvironmentVars` for credentials. The default sets `NO_PROXY` for in-cluster traffic and a set of `SAM_FEATURE_*` flags. Add `HTTP_PROXY` and `HTTPS_PROXY` here for proxied or air-gapped egress. |
+| `environmentVariables` | object | `NO_PROXY` | Inject custom non-secret environment variables into the Agent Mesh containers. Values render into a ConfigMap in plaintext, so use `extraSecretEnvironmentVars` for credentials. The default sets only `NO_PROXY`, for in-cluster traffic. Add `HTTP_PROXY` and `HTTPS_PROXY` here for proxied or air-gapped egress. Feature flags take their defaults from Agent Mesh itself. |
 
 ## Network: Service
 
@@ -173,25 +169,17 @@ External PostgreSQL database and object storage under the `dataStores` key. Used
 | `dataStores.gcs.connectorSpecBucketName` | string | `""` | Bucket for connector specifications. Can be the same as `bucketName`. |
 | `dataStores.gcs.evalDataBucketName` | string | `""` | Optional bucket for evaluation data and artifact snapshots. Defaults to `bucketName` when empty. |
 
-## Shared Volumes
-
-Shared filesystem volume store for the Agent Mesh volumes feature.
-
-| Key | Type | Default | Description |
-|---|---|---|---|
-| `volumes.enabled` | bool | `false` | Mount a shared read-write-many volume on the Entrypoint Executor, Agent-Workflow Executor, and Secure Tool Runtime pods. |
-| `volumes.existingClaim` | string | `""` | Name of an existing read-write-many PVC. Required when `volumes.enabled` is `true`. |
-| `volumes.mountPath` | string | `/app/data/volumes` | Mount path for the shared volume. |
-
 ## Deployment
 
 Deployment settings under the `samDeployment` key, including the Entrypoint Executor, Agent-Workflow Executor, and Secure Tool Runtime workloads.
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `samDeployment.serviceAccount.name` | string | `""` | Service account name. Auto-generates a per-component name when empty. Set explicitly for workload identity. |
-| `samDeployment.serviceAccount.annotations` | object | `{}` | Service account annotations for workload identity. |
-| `samDeployment.imagePullSecret` | string | `""` | Image pull secret attached to the Agent Mesh service accounts. Using `global.imagePullSecrets` is preferred. |
+| `samDeployment.serviceAccount.name` | string | `""` | The one Kubernetes service account that the Entrypoint Executor, Agent-Workflow Executor, and Secure Tool Runtime pods share. When empty, the chart names it after the release, for example `sam-solace-agent-mesh-sa` for a release named `sam`. Required when you set `samDeployment.serviceAccount.annotations` or `dataStores.objectStorage.workloadIdentity.enabled`; the chart fails to render without it. Must be a valid Kubernetes resource name. |
+| `samDeployment.serviceAccount.annotations` | object | `{}` | Annotations on the shared Kubernetes service account, such as the cloud provider annotation for object storage workload identity. |
+| `samDeployment.azureWorkloadIdentity.enabled` | bool | `false` | Offer the Azure Workload Identity authentication type for Microsoft Foundry models. Enable only in a namespace that runs Agent Mesh for a single organization. For more information about how the Kubernetes service account token is mounted, including when the Microsoft Azure Workload Identity webhook mounts it, see [Authenticating Models with Azure Workload Identity](../building/models/azure-workload-identity.md). |
+| `samDeployment.azureWorkloadIdentity.audience` | string | `api://AzureADTokenExchange` | Audience of the Kubernetes service account token that the chart mounts. The federated credential on the Azure identity must name the same audience. Ignored when the Microsoft Azure Workload Identity webhook mounts the token. |
+| `samDeployment.imagePullSecret` | string | `""` | Image pull secret attached to the Kubernetes service accounts that the chart creates for Agent Mesh. Using `global.imagePullSecrets` is preferred. |
 | `samDeployment.dbInit.image.registry` | string | `""` | Registry override for the database init container image. |
 | `samDeployment.dbInit.image.repository` | string | `postgres` | Database init container image repository. |
 | `samDeployment.dbInit.image.tag` | string | `"18.0-trixie"` | Database init container image tag. |
@@ -214,7 +202,6 @@ Deployment settings under the `samDeployment` key, including the Entrypoint Exec
 | `samDeployment.awe.image.tag` | string | inherits `gwe` | Agent-Workflow Executor image tag. Blank inherits `samDeployment.gwe.image.tag`. |
 | `samDeployment.awe.image.digest` | string | inherits `gwe` | Agent-Workflow Executor image digest. Blank inherits `samDeployment.gwe.image.digest`. |
 | `samDeployment.awe.resources` | object | req `1`/`1Gi`, lim `4`/`2Gi` | Resource requests and limits for the Agent-Workflow Executor container. The Agent-Workflow Executor takes the highest CPU request as the heaviest workload. `GOMEMLIMIT` is derived from `limits.memory`. See [Compute Resources](../installing/kubernetes/compute-resources.md). |
-| `samDeployment.awe.extraConfigs` | list | `[]` | Additional config files to load alongside the default, for example a baked agent config under `/etc/sam/configs/awe/`. |
 | `samDeployment.awe.podRuntime` | string | `""` | Sandbox pod runtime profile name for the Agent-Workflow Executor. |
 | `samDeployment.str.image.registry` | string | `""` | Registry override for the Secure Tool Runtime image. |
 | `samDeployment.str.image.repository` | string | `solace-agent-mesh-str` | Secure Tool Runtime image repository. This image carries the Go and Python language runtimes and must not inherit the Entrypoint Executor image. |
@@ -226,6 +213,9 @@ Deployment settings under the `samDeployment` key, including the Entrypoint Exec
 | `samDeployment.caInitImage` | object | `{}` | Image override for the `ca-merge` init container. Defaults to the consuming pod's image. Must be a Debian-based image. Used only when `customCA.enabled` is `true`. |
 | `samDeployment.customCA.enabled` | bool | `false` | Enable custom CA certificate injection through a ConfigMap. |
 | `samDeployment.customCA.configMapName` | string | `truststore` | Name of the ConfigMap that holds the custom CA certificates. The ConfigMap must exist at install time. |
+| `samDeployment.mcpConnectorTLS.enabled` | bool | `false` | Enable mounting a Secret of PEM files, read-only, at the same path on the Entrypoint Executor and Agent-Workflow Executor pods, so the `ssl_config` of an MCP connector can name them for mutual TLS or a private CA. The chart also sets `SAM_MCP_CONNECTOR_TLS_DIR` on the Entrypoint Executor pod, and the Platform service reads that variable. For more information about setting up the option, see [Securing MCP Connector Connections on Kubernetes](../administering/tls.md#securing-mcp-connector-connections-on-kubernetes). |
+| `samDeployment.mcpConnectorTLS.secretName` | string | `""` | Name of the Secret that holds the PEM files. Required when `enabled` is `true`. The Secret must exist in the release namespace at install and upgrade time, and it must hold at least one file. |
+| `samDeployment.mcpConnectorTLS.mountPath` | string | `/etc/sam/mcp-tls` | Absolute path of the directory where the chart mounts the Secret. The `ssl_config` file paths of a connector must be inside this directory. Use a directory that holds only these files. The chart stops with an error if the pods already use the path or a directory under it. For example, `/tmp` and `/etc/sam` are rejected. |
 | `samDeployment.rollout.rollingUpdate` | object | `{maxSurge: 0, maxUnavailable: 1}` | Rolling update parameters. With `maxSurge: 0`, the pod is replaced in place, so `maxUnavailable` must be at least 1. |
 | `samDeployment.rollout.strategy` | string | `RollingUpdate` | Deployment update strategy for the Entrypoint Executor, Agent-Workflow Executor, and Secure Tool Runtime pods. Only `RollingUpdate` is supported. |
 | `samDeployment.podSecurityContext.runAsUser` | int | `10001` | Pod security context user ID. |
@@ -238,7 +228,7 @@ Deployment settings under the `samDeployment` key, including the Entrypoint Exec
 | `samDeployment.tolerations` | list | `[]` | Tolerations for pod scheduling. |
 | `samDeployment.annotations` | object | `{}` | Deployment annotations. |
 | `samDeployment.podAnnotations` | object | `{}` | Pod annotations. |
-| `samDeployment.podLabels` | object | `{}` | Pod labels. |
+| `samDeployment.podLabels` | object | `{}` | Pod labels. Values must be strings, so quote values such as `"true"`. |
 
 ## Pre-Flight Check
 
@@ -257,14 +247,14 @@ In-cluster PostgreSQL and SeaweedFS under the `persistence-layer` key. Used only
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `persistence-layer.postgresql.serviceAccountName` | string | `""` | Service account for the PostgreSQL pod. |
+| `persistence-layer.postgresql.serviceAccountName` | string | `""` | Kubernetes service account for the PostgreSQL pod. |
 | `persistence-layer.postgresql.commonLabels` | object | `{"app.kubernetes.io/service": "database"}` | Labels applied to PostgreSQL resources. |
 | `persistence-layer.postgresql.imagePullSecrets` | list | `[]` | Image pull secrets for the PostgreSQL image. Merged with `global.imagePullSecrets`. |
 | `persistence-layer.postgresql.image.registry` | string | `""` | Registry override for the PostgreSQL image. |
 | `persistence-layer.postgresql.image.repository` | string | `postgres` | PostgreSQL image repository. |
 | `persistence-layer.postgresql.image.tag` | string | `"18.0-trixie"` | PostgreSQL image tag. |
 | `persistence-layer.postgresql.image.digest` | string | `""` | PostgreSQL image digest. |
-| `persistence-layer.seaweedfs.serviceAccountName` | string | `""` | Service account for the SeaweedFS pod. |
+| `persistence-layer.seaweedfs.serviceAccountName` | string | `""` | Kubernetes service account for the SeaweedFS pod. |
 | `persistence-layer.seaweedfs.commonLabels` | object | `{"app.kubernetes.io/service": "s3"}` | Labels applied to SeaweedFS resources. |
 | `persistence-layer.seaweedfs.imagePullSecrets` | list | `[]` | Image pull secrets for the SeaweedFS image. Merged with `global.imagePullSecrets`. |
 | `persistence-layer.seaweedfs.image.registry` | string | `""` | Registry override for the SeaweedFS image. |

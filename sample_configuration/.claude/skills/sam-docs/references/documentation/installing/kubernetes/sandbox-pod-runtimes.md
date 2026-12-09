@@ -1,12 +1,15 @@
 ---
+published: true
 title: Sandbox Pod Runtimes
 description: Run Agent Mesh workloads under a sandboxed container runtime (gVisor, Kata Containers) using Kubernetes RuntimeClasses, configured through named pod runtime profiles in the Helm chart.
 sidebar_position: 355
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Sandbox Pod Runtimes
 
-Run Agent Mesh workloads under a sandboxed container runtime (gVisor, Kata Containers, and similar) using Kubernetes [RuntimeClasses](https://kubernetes.io/docs/concepts/containers/runtime-class/). This page builds on the [Installing Kubernetes for Production](./production.md) deployment.
+Run Solace Agent Mesh workloads under a sandboxed container runtime (gVisor, Kata Containers, and similar) using Kubernetes [RuntimeClasses](https://kubernetes.io/docs/concepts/containers/runtime-class/). This page builds on the [Installing Kubernetes for Production](./production.md) deployment.
 
 ## Overview
 

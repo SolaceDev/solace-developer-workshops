@@ -3,11 +3,13 @@ published: true
 title: The Event Mesh Communication Layer
 description: The event broker layer Agent Mesh runs on — the runtime event broker connection block, the namespace tenant fence, the durable queues you will see on the event broker, and what the dev and in-memory event brokers give up that a production event broker keeps.
 sidebar_position: 530
+type: reference
+tags: [product:agent-mesh]
 ---
 
 # The Event Mesh Communication Layer
 
-Every cross-process message in an Agent Mesh deployment travels on an event broker. The Entrypoint Executor never calls the agent runtime (the Agent-Workflow Executor) over HTTP; the Agent-Workflow Executor never calls the Secure Tool Runtime over HTTP; peer agents never call each other over HTTP. They all publish to and subscribe to topics on the event broker, and the event broker decides who hears what.
+Every cross-process message in a Solace Agent Mesh deployment travels on an event broker. The Entrypoint Executor never calls the agent runtime (the Agent-Workflow Executor) over HTTP; the Agent-Workflow Executor never calls the Secure Tool Runtime over HTTP; peer agents never call each other over HTTP. They all publish to and subscribe to topics on the event broker, and the event broker decides who hears what.
 
 This page is the operational view of that layer: the connection block you configure per component, the namespace that fences one deployment off from another, the durable queues you will see on the event broker, and the production properties the dev and in-memory event brokers do not provide. For the wire format carried over these topics — the JSON-RPC envelope, the full topic table, user-property headers, and the JWT trust chain — see [Agent-to-Agent Protocol](../concepts/a2a-protocol.md).
 
@@ -41,7 +43,7 @@ The keys the runtime reads:
 |---|---|---|---|
 | `dev_mode` | bool | inferred (see below) | Selects the dev event broker instead of a production connection. |
 | `broker_url` | string | none — required for a production connection | Event broker connection URL. A `tcps://` or `wss://` scheme enables TLS. |
-| `broker_vpn` | string | `default` | Message VPN name — the isolated messaging environment (a "virtual broker") on the Solace event broker that the client connects to. One physical event broker hosts many, each with its own client authentication, topic space, queues, and spool quota. `default` is the built-in VPN on a fresh software event broker; a managed event broker (for example, Solace Cloud) assigns a specific name you take from its connection details. |
+| `broker_vpn` | string | `default` | Message VPN name — the isolated messaging environment (a "virtual event broker") on the Solace event broker that the client connects to. One physical event broker hosts many, each with its own client authentication, topic space, queues, and spool quota. `default` is the built-in VPN on a fresh software event broker; a managed event broker (for example, Solace Cloud) assigns a specific name you take from its connection details. |
 | `broker_username` | string | `default` | Client username for event broker authentication. |
 | `broker_password` | string | empty | Client password. Supply via an env-var placeholder — never inline. |
 | `reconnection_strategy` | string | `forever_retry` | `forever_retry` reconnects indefinitely; `parametrized_retry` gives up after `retry_count` attempts. |
@@ -49,6 +51,8 @@ The keys the runtime reads:
 | `retry_interval` | int (milliseconds) | `5000` | Delay between reconnect attempts. |
 | `trust_store_path` | string | resolved (see [Configuring TLS](./tls.md)) | Directory of CA certificates for a TLS event broker connection. |
 | `tls_skip_verify` | bool | `false` | Disables event broker certificate validation on a `tcps://` / `wss://` connection. Logs a warning; never set `true` in production. |
+
+The Entrypoint Executor, the Agent-Workflow Executor, and the Secure Tool Runtime do not reconnect in place. Each of them exits when its event broker connection drops, and Kubernetes restarts it, so `reconnection_strategy`, `retry_count`, and `retry_interval` do not apply to them. At startup, each of them retries the connection every 5 seconds for up to 30 minutes.
 
 On Kubernetes the Helm chart renders these values for you from `broker.url`, `broker.vpn`, `broker.clientUsername`, and `broker.password`. Set those in your chart values rather than editing the rendered runtime config — see [Event Broker](../installing/configure.md#event-broker) and [Installing Kubernetes for Production](../installing/kubernetes/production.md).
 
@@ -112,13 +116,13 @@ The queues an operator most often needs to know about:
 
 | Queue | Owner | Access | What it absorbs |
 |---|---|---|---|
-| `<namespace>/q/a2a/<agentName>` | Agent | Non-exclusive | All requests to an agent. Multiple Agent-Workflow Executor replicas of the same agent share the queue and round-robin its messages; a failed pod's unacknowledged messages are redelivered to a survivor. |
+| `<namespace>/q/a2a/<agentName>` | Agent, or the Agent Link Entrypoint for a link agent | Non-exclusive | All requests to an agent. Multiple Agent-Workflow Executor replicas of the same agent share the queue and round-robin its messages; a failed pod's unacknowledged messages are redelivered to a survivor. For a link agent, which runs outside Agent Mesh and connects through an Agent Link Entrypoint, that entrypoint consumes the queue in the agent's place, on the one Entrypoint Executor replica that serves link agents. |
 | `<namespace>/q/a2a/<workflowName>` | Workflow | Non-exclusive | All requests to a workflow-type agent. Same competing-consumer behavior as agent queues. |
 | `<namespace>/q/str/<workerID>` | Secure Tool Runtime worker | Non-exclusive | Remote-tool invocations for one worker role. Replicas with the same `workerID` share the queue; a different `workerID` gets its own queue, which is how skill-bundled tool isolation works. |
 | `<namespace>/q/proxy/<name>` | Agent-Workflow Executor proxy | Non-exclusive | Requests routed to a proxied external agent. |
 | `<namespace>/q/gdk/gateway/<gatewayID>` | Entrypoint | Exclusive | The per-task event stream from agents — final task responses plus status and artifact updates — kept durable so an entrypoint does not lose in-flight task events across restarts. A firehose queue (see below). |
 | `<namespace>/q/gdk/task_log/<gatewayID>` | Entrypoint | Exclusive | The per-entrypoint task-event log stream. A firehose queue (see below). |
-| `<namespace>/q/gdk/whatsapp_ingress/<gatewayID>` | WhatsApp entrypoint | Non-exclusive | Inbound WhatsApp webhooks, saved before the entrypoint acknowledges them to Meta, so that an accepted message survives an Entrypoint Executor restart. |
+| `<namespace>/q/gdk/whatsapp_ingress/<gatewayID>/v2` | WhatsApp entrypoint | Exclusive | Inbound WhatsApp webhooks, saved before the entrypoint acknowledges them to Meta, so that an accepted message survives an Entrypoint Executor restart. Exclusive so that one replica at a time processes a sender's messages, in order; the same queue receives the doorbell that wakes that replica to send replies another replica wrote. The replica that takes the queue drains and deletes the queue of the previous release, `<namespace>/q/gdk/whatsapp_ingress/<gatewayID>`. |
 
 Other subsystems provision durable queues under the same `<namespace>/q/<subsystem>/...` convention — `eventmesh` (per Event Mesh entrypoint handler), `gdk` (also the notification-delivery queue, alongside the entrypoint firehose queues above), `notify`, `schedule`, `platform`, and `eval`. Because every queue name carries the namespace prefix, an event broker ACL profile can grant or deny queue access by prefix per deployment.
 
@@ -139,10 +143,10 @@ The intake queues can be tuned to bound a poison-pill task — one that crashes 
 
 | Key | Type | Default | Effect |
 |---|---|---|---|
-| `max_message_redelivery` | int | `1` | Maximum times the event broker redelivers a task before dead-lettering or discarding it. `0` leaves the event broker default (unlimited). |
+| `max_message_redelivery` | int | `5` | Maximum times the event broker redelivers a task before dead-lettering or discarding it. `0` leaves the event broker default (unlimited). |
 | `respect_message_ttl` | bool | `true` | Provisions the queue to honor a per-message TTL, so a request that ages out while the agent is down is dropped instead of piling up. |
 
-Both take effect only when the durable queue is **first provisioned**. A queue that already exists on the event broker keeps its current settings until it is deprovisioned — plan a deprovision step when rolling these out to a live deployment. These settings are honored only by a production event broker; the dev and in-memory event brokers ignore them.
+Both take effect only when the durable queue is **first provisioned**. A queue that already exists on the event broker keeps its current settings. An administrator can raise the maximum redelivery count of an existing queue in Broker Manager or over SEMP while Agent Mesh is running. The new limit applies to messages already in the queue, and Agent Mesh keeps using the queue. These settings are honored only by a production event broker; the dev and in-memory event brokers ignore them.
 
 ## Three Event Brokers, One Interface
 

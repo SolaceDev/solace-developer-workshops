@@ -3,6 +3,8 @@ published: true
 title: Quick Build (Experimental)
 description: Describe what you want in plain language and have Quick Build design, validate, and deploy building blocks such as agents, workflows, entrypoints, connectors, skills, and external agents for you from the Agent Mesh UI.
 sidebar_position: 1
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Quick Build (Experimental)
@@ -11,7 +13,7 @@ sidebar_position: 1
 This feature is in the Experimental stage and under active development. Configuration schemas and behavior are subject to change. We recommend that you do not use this feature in production environments.
 :::
 
-Quick Build is a guided, AI-assisted chat experience in the Agent Mesh UI. You describe what you want in plain language, and Quick Build proposes a build plan, generates the configuration, and deploys the result for you. It can create several kinds of building blocks from a single conversation, such as agents, workflows, entrypoints, connectors, skills, and external agents. You can review each proposal, refine it through further conversation, and test what you build before you rely on it.
+Quick Build is a guided, AI-assisted chat experience in the Solace Agent Mesh UI. You describe what you want in plain language, and Quick Build proposes a build plan, generates the configuration, and deploys the result for you. It can create several kinds of building blocks from a single conversation, such as agents, workflows, entrypoints, connectors, skills, and external agents. You can review each proposal, refine it through further conversation, and test what you build before you rely on it.
 
 Quick Build takes you from an idea to a running resource in a single conversation. If you prefer to fill in each field yourself, you can author the same resources manually. For more information about the manual path for agents, see [Creating Agents](./agents/index.md). To decide when to configure a resource and when to write custom code, see [Extending Agent Mesh: Configuration or Code](../concepts/configured-vs-built.md).
 
@@ -26,7 +28,7 @@ Quick Build turns a conversation into deployed resources through four stages:
 
 After a build is deployed, you can switch into Test mode to exercise it with sample input without leaving the page. Because each build is a saved conversation, you can reopen it later to extend or adjust what you created.
 
-Quick Build stores and deploys resources through the Platform service, the same service that backs the manual authoring pages. A resource you create with Quick Build is managed exactly like one you author by hand: an agent or external agent you build appears on the **Agent Management** page, a workflow on the **Workflows** page, an entrypoint on the **Entrypoints** page, a connector on the **Connectors** page, and a skill on the **Skills** page.
+Quick Build stores and deploys resources through the Platform service, the same service that backs the manual authoring pages. A resource you create with Quick Build is managed exactly like one you author by hand, from its page under **Builder** in the navigation bar: an agent or external agent you build appears on the **Agents** page, a workflow on the **Workflows** page, an entrypoint on the **Entrypoints** page, a connector on the **Connectors** page, and a skill on the **Skills** page.
 
 ## Prerequisites
 
@@ -77,11 +79,26 @@ When you are satisfied, switch back to **Build** to make further changes, or lea
 
 A build is a saved conversation, so you can return to it to extend or change what you created. Reopen the build from **Recent Chats** in the sidebar, then describe the change you want. Quick Build proposes an updated plan, and you deploy the changes the same way you deployed the original build.
 
+Each Quick Build conversation is one build. After the build is deployed, Quick Build treats a request for a separate resource, rather than a change to what you built, as a new build and asks you to start a new conversation. To start one, select **New build session** (**+**), to the left of the build name at the top of the Quick Build page.
+
 A skill is a special case: because a skill does not run on its own, Quick Build confirms when it is built, and you can add it to an agent so that it takes effect. For more information about skills, see [Creating Skills](./skills.md).
+
+### Removing Components Left Out of a Plan
+
+Removing a component from a Quick Build plan does not undeploy or delete the agent or workflow that is already deployed. The resource keeps running until you remove it.
+
+When the plan no longer includes an agent or workflow that you built in the conversation, Quick Build lists it and shows whether it is still deployed. The list appears on the plan card while the plan still has something to build or activate, and on the completion card after the build. Quick Build tracks only the agents and workflows that it saves for you in the conversation. It does not list connectors, entrypoints, skills, or external agents, and it does not list a resource built before this capability was available or one whose save it could not record. If the platform cannot finish the check, Quick Build shows a warning, and a short or empty list then does not mean that nothing remains deployed.
+
+What you can do next depends on how the conversation affected the resource:
+
+- If the conversation created the resource, select **Remove** in the notice. Its label names the resource, or counts the resources when several can be removed. A confirmation dialog lists each resource by name and kind. This dialog always appears; the **Do not show me this again** option that other Quick Build prompts offer does not skip it. After you confirm, Quick Build undeploys the resources and permanently deletes them, along with their deployment history. If a removal fails, the reason stays beside the resource, and you can select **Retry removing** to try again.
+- If the conversation only updated the resource, Quick Build lists it but does not offer **Remove**. Remove it from the **Agents** page or the **Workflows** page instead.
+
+Removing a resource requires the same permission as deleting it from those pages. For more information about permissions, see [RBAC Reference](../reference/rbac-reference.md).
 
 ## Define Your Resources as Code Instead
 
-Quick Build and the manual authoring pages both create resources through the Agent Mesh UI. If you prefer to describe your resources as version-controllable YAML and reconcile them with `sam config apply` (the path that suits GitOps and automation), see [Managing Configuration as Code (Early Access)](./declarative-config/index.md).
+Quick Build and the manual authoring pages both create resources through the Agent Mesh UI. If you prefer to describe your resources as version-controllable YAML and reconcile them with `sam config apply` (the path that suits GitOps and automation), see [Managing Configuration as Code](./declarative-config/index.md).
 
 ## What Next?
 

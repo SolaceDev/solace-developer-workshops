@@ -19,8 +19,8 @@ If two groups of agents need different access levels, create **two connectors** 
 
 ## Who can manage connectors
 
-Connector CRUD is RBAC-gated (`connector:_:create` to create; `connector:*:read`/`:update`/`:delete` to manage — per-instance `connector:<name>:…` is accepted by the matcher but not enforced; `connector:*:*` is a valid wildcard grant) — if a user can't see or create connectors in the UI, that's a role/scope question for `sam-operate`, not a missing feature. Connector tools carry no per-tool scopes of their own: whoever can invoke the agent can use every tool its connectors provide, so callers are gated by the agent's invoke scope.
+Connector CRUD is RBAC-gated (`connector:*:create` to create; `connector:*:read`/`:update`/`:delete` to manage — per-instance `connector:<name>:…` is accepted by the matcher but not enforced; `connector:*:*` is a valid wildcard grant) — if a user can't see or create connectors in the UI, that's a role/scope question for `sam-operate`, not a missing feature. Connector tools carry no per-tool scopes of their own: whoever can invoke the agent can use every tool its connectors provide, so callers are gated by the agent's invoke scope.
 
 ## Change blast radius
 
-Updating or deleting a connector **redeploys every attached agent**. The one exception is an `api`/`openapi` change that only replaces the uploaded spec file: that upload does not redeploy, so attached agents keep the old spec until something else redeploys them. Before editing shared credentials in production: check the connector's agent count (shown in the UI), schedule accordingly, and prefer creating a second connector + migrating agents when the change is risky.
+Updating or deleting a connector **redeploys every attached agent**. Uploading a changed `api`/`openapi` spec file redeploys the attached agents and workflows too, so they pick up the new spec; re-uploading an unchanged file does not redeploy. Before editing shared credentials in production: check the connector's agent count (shown in the UI), schedule accordingly, and prefer creating a second connector + migrating agents when the change is risky.

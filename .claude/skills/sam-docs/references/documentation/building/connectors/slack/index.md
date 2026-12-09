@@ -3,6 +3,8 @@ published: true
 title: Slack Connectors
 description: Configure the Slack connector so agents can send messages to Slack channels and update existing messages.
 sidebar_position: 1
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Slack Connectors
@@ -16,7 +18,7 @@ The Slack connector is intended for machine-triggered procedures, where an appli
 For user-focused procedures, where a person is conversationally driving Slack actions through an agent (for example, browsing channels, summarizing threads, or reacting to messages on the user's behalf), use the Slack Model Context Protocol (MCP) server instead. The MCP server exposes the broader Slack API surface that interactive use cases need.
 
 :::note
-This connector requires outbound HTTPS access from your Agent Mesh deployment to the Slack Web API at `slack.com` and `*.slack.com`.
+This connector requires outbound HTTPS access from your Solace Agent Mesh deployment to the Slack Web API at `slack.com` and `*.slack.com`.
 :::
 
 ## Prerequisites

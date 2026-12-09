@@ -8,7 +8,7 @@ optional `description`. Files live under `rbac/roles/`.
 
 `spec.scopes` lists the scope strings the role grants. Each scope is
 `<category>:<resource>:<verb>` — for example `agent_builder:*:update`,
-`agent:hr-bot:invoke`, or `rbac:_:read`. `spec.inherits` names other
+`agent:hr-bot:invoke`, or `rbac:*:read`. `spec.inherits` names other
 roles whose scopes this role also grants; inheritance cycles are rejected
 at plan time.
 
@@ -39,6 +39,18 @@ gated behind `--prune` like every other delete. Removing the whole role
 from the manifest stops managing its grants (nothing is revoked without
 `--prune`).
 
+A grant follows the user, not the spelling of the entry. When a `users:`
+entry names a user who already holds the role under another subject (a bare
+email where the grant was made with `{ type: email }`, a `{ type: sub }` entry
+for that user, or the user's new email once they have signed in with it),
+plan shows an update and apply re-records the grant under the entry as
+written. The user keeps the role, and `sam config pull` then writes the entry
+back the same way. List each user once: when two entries name the same user,
+plan keeps one recorded subject and warns about the other. A bare email that
+more than one user has names neither of them, and the platform grants it to
+whichever of them was updated last, so name such a user by
+`{ type: sub, issuer, value }`.
+
 `spec.groups` is rejected. Claim-driven access is authored as a `kind:
 rbacClaimMapping` file, which maps an OIDC claim value to a set of roles.
 The standalone `rbacAssignment` kind was removed: a manifest that still
@@ -63,6 +75,7 @@ A named set of RBAC scopes, optionally inheriting from other roles, plus the ide
 
 ```yaml
 kind: rbacRole
+name: example_rbacRole
 spec:
   scopes: []
   # optional: inherits: []

@@ -1,12 +1,15 @@
 ---
+published: true
 title: Compute Resources
 description: Advisory CPU and memory requests/limits for the Entrypoint Executor, Agent-Workflow Executor, and Secure Tool Runtime workloads, node-sizing guidance, the bundled event broker cost, and how to size and scale for your own load.
 sidebar_position: 354
+type: reference
+tags: [product:agent-mesh]
 ---
 
 # Compute Resources
 
-This page recommends CPU and memory requests and limits for an Agent Mesh Kubernetes deployment and explains how the event broker topology and agent workload combine with those numbers to determine the size and number of nodes the deployment requires.
+This page recommends CPU and memory requests and limits for a Solace Agent Mesh Kubernetes deployment and explains how the event broker topology and agent workload combine with those numbers to determine the size and number of nodes the deployment requires.
 
 The numbers here are advisory starting points, not hard requirements. A 2 vCPU / 8 GB node does not expose 2000m / 8000Mi of allocatable capacity. Kubernetes system components and the cloud provider's DaemonSets reserve a share that varies by provider and by what else runs on the node. Treat the recommendations as a baseline to adjust against observed usage and the cluster's real allocatable capacity. For the deployment layouts these workloads run in, see [Install and Deploy](../index.md).
 

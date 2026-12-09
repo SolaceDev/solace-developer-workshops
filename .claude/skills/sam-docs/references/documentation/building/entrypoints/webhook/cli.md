@@ -3,11 +3,13 @@ published: true
 title: Webhook Entrypoints with the CLI
 description: Define a webhook entrypoint as declarative config YAML and apply it to Agent Mesh with sam config apply.
 sidebar_position: 2
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Webhook Entrypoints with the CLI
 
-To create and manage webhook entrypoints from the Agent Mesh UI, and to understand the deployment lifecycle and shared model that every entrypoint type follows, see [Webhook Entrypoints](./index.md) and [Configuring Entrypoints](../index.md). This page covers authoring a webhook entrypoint as *declarative config*: the YAML specific to the `entrypoint` kind with `type: webhook`, applied to Agent Mesh with `sam config apply`.
+To create and manage webhook entrypoints from the Solace Agent Mesh UI, and to understand the deployment lifecycle and shared model that every entrypoint type follows, see [Webhook Entrypoints](./index.md) and [Configuring Entrypoints](../index.md). This page covers authoring a webhook entrypoint as *declarative config*: the YAML specific to the `entrypoint` kind with `type: webhook`, applied to Agent Mesh with `sam config apply`.
 
 The example on this page is the same `GitHub Event Processor` entrypoint that the Agent Mesh UI page builds, so you can compare the two paths directly.
 
@@ -42,7 +44,6 @@ name: github-event-processor
 description: Routes GitHub push events to the code-review-assistant agent.
 spec:
   type: webhook
-  deploy: true
   values:
     routePath: /github-push
     method: POST
@@ -66,7 +67,7 @@ The required top-level `name` and `description` identify the entrypoint. The `de
 |---|---|
 | `type` | The entrypoint type. Set to `webhook` for a webhook entrypoint. Immutable after creation. |
 | `slug` | The URL-stable path segment used in the deployed route URL. When set, the entrypoint mounts at `/gw/<slug>/`. When omitted, the entrypoint mounts at `/gw/<uuid>/`. Set it here so the URL you register with the external system stays stable across delete and recreate. It must be 3 to 63 characters, start with a lowercase letter, end with a lowercase letter or digit, and contain only lowercase letters, digits, and dashes. The values `oauth`, `api`, `well-known`, `gw`, and `health` are reserved. The Agent Mesh UI does not expose this field. |
-| `deploy` | When `true`, `sam config apply` creates the entrypoint and brings it online. Set this option to `false` to save the entrypoint without deploying it. |
+| `deploy` | This field has no effect. The `sam config apply` command accepts it only so that older files still apply, and deploys every entrypoint that it creates or updates. To save the entrypoint without deploying it, run `sam config apply --no-deploy`, which skips deployment for every resource in the manifest. |
 
 Reference the HMAC secret as `${GITHUB_WEBHOOK_SECRET}` so the YAML is safe to commit. Provide the real value through the environment when you run `sam config apply`.
 
@@ -91,7 +92,7 @@ All webhook configuration is a flat set of fields under `spec.values`.
 | `targetType` | No | Which of the two target fields applies. It must be one of `agent` (the default) or `workflow`. The generated schema lists this field as required, because the Agent Mesh UI always sends it. In YAML you can omit it, and Agent Mesh infers it from whichever target name you set. |
 | `targetAgentName` | Conditional | The name of the target agent. Set exactly one of `targetAgentName` or `targetWorkflowName`. |
 | `targetWorkflowName` | Conditional | The name of the target workflow. Set exactly one of `targetAgentName` or `targetWorkflowName`. |
-| `runAs` | No | The name of the system user this entrypoint's requests run as under enforced role-based access control (RBAC). Leave it unset to use the built-in default system user, which can invoke any agent or workflow that does not declare `required_scopes`. Set it to a scoped system user to narrow what the entrypoint can reach. See [Identity Under RBAC](./index.md#identity-under-rbac). |
+| `runAs` | No | The name of the service account this entrypoint's requests run as under enforced role-based access control (RBAC). Leave it unset to use the built-in default service account, which can invoke any agent or workflow that does not declare `required_scopes`. Set it to a scoped service account to narrow what the entrypoint can reach. See [Identity Under RBAC](./index.md#identity-under-rbac). |
 | `maxBodyBytes` | No | The request body size limit in bytes. The default is 1,048,576 (1 MiB). The minimum is 1,024 and the maximum is 52,428,800 (50 MiB). |
 
 The target you name here produces the outcome itself, through the tools and connectors you assign to it, because the entrypoint never returns the target's response to the caller. For more information, see [Where the Result Goes](./index.md#where-the-result-goes).
@@ -107,7 +108,6 @@ name: ci-results
 description: Routes CI pipeline results to the ci-analyzer agent.
 spec:
   type: webhook
-  deploy: true
   values:
     routePath: /ci/{pipeline_id}
     method: POST

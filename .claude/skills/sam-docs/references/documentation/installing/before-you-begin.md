@@ -3,11 +3,13 @@ published: true
 title: Before You Begin
 description: Procure an event broker, choose an LLM provider, and confirm network reachability before installing Agent Mesh. These steps are the universal prerequisites for every install path.
 sidebar_position: 310
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Before You Begin
 
-This page covers the prerequisites that apply before you install Agent Mesh. Read it before following any of the installation guides.
+This page covers the prerequisites that apply before you install Solace Agent Mesh. Read it before following any of the installation guides.
 
 Working through them first prevents the most common mid-install blocker—discovering halfway through setup that you need an event broker, an LLM key, or a firewall change. The desktop bundle includes an event broker and needs only an LLM key. A production Kubernetes deployment also needs the event broker prerequisite below.
 
@@ -53,7 +55,7 @@ A successful connection proves the network path. The `sam doctor` command later 
 
 Every agent that talks to a model declares a `<provider>/<model-name>` string, so you need credentials for at least one LLM provider before you install—this applies to every installation option, including the desktop bundle.
 
-Agent Mesh supports Anthropic, OpenAI, Azure OpenAI, AWS Bedrock, Google Vertex AI, Google Gemini, Ollama, and any OpenAI-compatible endpoint, among others. Most providers require only an API key; a few require more (AWS Bedrock requires an IAM principal with `bedrock:InvokeModel`; Google Vertex AI requires a service account with the `aiplatform.user` role). For the full list of supported providers, the exact fields each one requires, and which providers require an endpoint URL, see the [LLM Provider](./configure.md#llm-provider) table in Configuring Agent Mesh.
+Agent Mesh supports Anthropic, OpenAI, Microsoft Foundry (formerly Azure OpenAI), AWS Bedrock, Google Vertex AI, Google Gemini, Ollama, and any OpenAI-compatible endpoint, among others. Most providers require only an API key; a few require more (AWS Bedrock requires an IAM principal with `bedrock:InvokeModel`; Google Vertex AI requires a Google Cloud service account with the `aiplatform.user` role). For the full list of supported providers, the exact fields each one requires, and which providers require an endpoint URL, see the [LLM Provider](./configure.md#llm-provider) table in Configuring Agent Mesh.
 
 Before you install, whichever provider you choose:
 
@@ -61,7 +63,7 @@ Before you install, whichever provider you choose:
 - Confirm the model you plan to use is available in the region your key can access.
 - Confirm a rate-limit budget that suits your workload—tool-using agents make several model round-trips per user turn, so a free tier is fine for evaluation but sustained use requires a paid tier.
 - Have the provider-specific environment variable ready (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, and so on); Agent Mesh reads it automatically, so you do not have to put the key in YAML.
-- Have the endpoint URL (the API base URL) ready if you plan to use an OpenAI-compatible endpoint (the Custom provider), Azure OpenAI, or Ollama.
+- Have the endpoint URL (the API base URL) ready if you plan to use an OpenAI-compatible endpoint (the Custom provider), Microsoft Foundry (formerly Azure OpenAI), or Ollama.
 
 Verify the key is live before installing. The exact request varies by provider; Anthropic, for example, accepts a list-models call:
 
@@ -127,7 +129,7 @@ The `sam` CLI is a command-line tool for configuring and managing a running Agen
 Download the installer for your platform from `Desktop/`:
 
 - macOS, from `macOS/`: `solace-agent-mesh-<version>-desktop-macos-apple-silicon.dmg` for Apple Silicon, or `solace-agent-mesh-<version>-desktop-macos-intel.dmg` for Intel
-- Windows, from `Windows/`: `solace-agent-mesh-<version>-desktop-windows-x64.exe`
+- Windows, from `Windows/`: `solace-agent-mesh-<version>-desktop-windows-x64.zip`, which contains the `.exe` installer
 - Linux (Experimental), from `Linux (Experimental)/`: the `.deb`, `.rpm`, or portable `.tar.gz` that matches your distribution and CPU architecture
 
 The desktop bundle embeds everything it requires. It contains an in-memory event broker and the Agent Mesh UI, so you do not need any other artifacts. For the install steps, including a table that maps each Linux distribution to the file to download, see [Installing the Desktop Bundle](./desktop.md).
@@ -171,7 +173,14 @@ Every installation needs outbound HTTPS from the host or cluster to your LLM pro
 | Object storage (S3, GCS, Azure Blob) | Artifact reads and writes, when configured | 443 |
 | Identity provider issuer URL | OIDC discovery, when SSO is enabled | 443 |
 
-If your environment routes egress through a corporate proxy, the standard `HTTPS_PROXY`, `HTTP_PROXY`, and `NO_PROXY` environment variables apply to every outbound request Agent Mesh makes. Confirm the proxy allows the LLM provider endpoint before you install—a blocked provider is the most common surprise on a locked-down network.
+If your environment routes egress through a corporate proxy, the standard `HTTPS_PROXY`, `HTTP_PROXY`, and `NO_PROXY` environment variables apply to outbound requests that Agent Mesh makes. Two exceptions apply:
+
+- The Platform service connects directly and ignores the proxy variables when it discovers tools from a Model Context Protocol (MCP) server, reads an OpenAPI specification URL, checks a Web Search connector's API key, or fetches an external agent's agent card and its OAuth 2.0 client-credentials token. It also blocks loopback and private-network addresses for those fetches unless you set `SAM_PLATFORM_ALLOW_PRIVATE_MCP` to `1`, `true`, or `yes`.
+- An Agent Link Entrypoint created on the Platform service connects directly and ignores the proxy variables when it sends a wake call or a token request to a link agent. It also blocks loopback and private-network addresses unless you set `SAM_AGENT_LINK_ALLOW_PRIVATE_WAKE` to `1`, `true`, or `yes`.
+
+Either setting lets users with access to those connectors, external agents, or link agents make Agent Mesh call addresses in your internal network. For more information about these security implications, see [Connectivity](../reference/env-vars.md#connectivity).
+
+Confirm the proxy allows the LLM provider endpoint before you install. A blocked provider is the most common surprise on a locked-down network.
 
 ### Kubernetes
 

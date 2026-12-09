@@ -3,13 +3,11 @@ published: true
 title: The Manifest
 description: The manifest.yaml that names the target Platform service and lists which resources to reconcile, plus importing resources from other repositories.
 sidebar_position: 2
+type: reference
+tags: [product:agent-mesh]
 ---
 
 # The Manifest
-
-:::warning
-This feature is in the Early Access stage and under active development. Configuration schemas and behavior are subject to change. We recommend that you do not use this feature in production environments.
-:::
 
 The manifest is the entry point for `plan` and `apply`. It names the target Platform service and lists which resources to reconcile. This page covers its structure and how to import resources from other repositories. For the resource files the manifest points at, see [The Configuration Repo](./the-config-repo.md).
 
@@ -78,7 +76,9 @@ my-mesh/
    └─ general.yaml
 ```
 
-Each manifest sets its own `target` and its own `variables` (to vary endpoints, credentials, and names), while pointing at the same resource files. Select one with `-m`:
+Each manifest sets its own `target` and its own `variables` (to vary endpoints and credentials), while pointing at the same resource files. A resource file cannot use `${VAR}` in its `name`, so two environments on one deployment write to the same resources. Give each environment its own Agent Mesh deployment.
+
+Select a manifest with `-m`:
 
 ```bash
 sam config apply -m manifests/prod.yaml
@@ -93,7 +93,7 @@ The `sources` block lets a manifest pull resources from other Git repositories, 
 ```yaml
 # manifest.yaml
 sources:
-  ai-team: git+https://github.com/example/ai-team-agents.git@v1.4.2
+  ai-team: git+https://github.com/example/ai-team-agents.git@3f2b7967c1d0a1b2c3d4e5f60718293a4b5c6d7e  # v1.4.2
 resources:
   agents:
     - orchestrator                                   # local file
@@ -103,10 +103,24 @@ resources:
 
 A resource entry references an import by `name@source`. Use the `{from: name@source, as: local-name}` form to give the imported resource a different name in your deployment.
 
-Two rules keep imports predictable:
+When several teams share the deployments, a manifest for each environment imports the resources of each team with a `sources` block. For more information, see [Scaling to Several Teams](./scaling-to-several-teams.md).
 
-- **Pin every source to a tag or a full commit SHA.** A floating reference such as a branch makes the apply non-reproducible. Pinning is required by default; to opt in to a floating reference anyway, pass `--allow-floating-refs`, and expect the resolved content to change as the branch moves.
+Pin each source to a full 40-character commit ID, and put the tag in a comment. Someone can move a tag to another commit, and a machine that cached the tag earlier keeps the old content, so two machines can apply different content for the same tag. A commit ID always means the same content. `sam config` checks the reference of each source:
+
+- **A full 40-character lowercase commit ID** is fixed, and the content never changes.
+- **A version tag**, such as `v1.4.2` or `1.4.0`, is fixed: an optional `v`, then two or more numbers separated by dots, with an optional suffix such as `-rc.1`. After the first clone, `sam config` uses the cached copy, so a tag that moves later does not change the content until you clear the cache. It treats any other tag, such as `v1` or `release-1.4`, as a branch.
+- **A branch** prints a warning, and the plan continues. The content changes when the branch moves.
+- **A short commit ID** prints a warning, and the plan continues.
+- **A missing reference** always stops the plan.
+- **`HEAD`** stops the plan unless you pass `--allow-floating-refs`.
+
+A `file://` source has no reference to check. A relative `file://` path resolves against the directory where you run `sam config`, not against the manifest.
+
+Imports follow these rules:
+
 - **Imports are read-only and non-transitive.** You cannot patch an imported file in place, and a source's own `sources` are not followed. To customize an imported resource, copy its file into your repo and manage it locally.
+- **An imported resource uses the `variables` of the importing manifest.** The `${VAR}` references in an imported file resolve against the variables of this manifest and the environment, never against a manifest in the source repository.
+- **Two entries with the same name stop the plan.** This applies to two imports, or to an import and a local file, of the same kind. To keep both, rename one with `{from: name@source, as: local-name}`.
 
 `sam config` caches cloned sources between runs. To force a fresh clone, run `sam config refresh` to clear the cache, or pass `--no-cache` on a single `plan` or `apply`.
 
@@ -157,7 +171,7 @@ platform:
     responseFormat: "Answer in Markdown. Cite sources."
 ```
 
-The `systemPurpose` and `responseFormat` fields apply only to the Agent Mesh UI. You set the system purpose and response format for other entrypoints, such as Slack, Microsoft Teams, and email, in their own entrypoint YAML. This block does not affect those entrypoints.
+The `systemPurpose` and `responseFormat` fields apply only to the Agent Mesh UI. You set the system purpose and response format for other entrypoints, such as Slack and Microsoft Teams, in their own entrypoint YAML. This block does not affect those entrypoints.
 
 Setting `publishFeedback` to `true` publishes each submitted rating to the event broker. It defaults to `false`. The event includes the user's comment and their user ID, so review who can subscribe within your namespace first. For the topic and payload, see [Collecting and Publishing User Feedback](../../administering/user-feedback.md).
 

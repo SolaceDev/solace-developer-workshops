@@ -1,12 +1,15 @@
 ---
+published: true
 title: Managing Projects
 description: "Create projects to ground an agent in your own documents, give a project its own instructions and default agent, and work with saved prompts from the Agent Mesh UI."
 sidebar_position: 652
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Managing Projects
 
-A project is a workspace in the Agent Mesh UI where you put your own documents behind an agent. You upload files, Agent Mesh indexes them automatically, and an agent answers your questions grounded in their contents, with no code and no cloud setup. A project also carries its own instructions and a default agent, so every chat you start inside it begins with the right context.
+A project is a workspace in the Solace Agent Mesh UI where you put your own documents behind an agent. You upload files, Agent Mesh indexes them automatically, and an agent answers your questions grounded in their contents, with no code and no cloud setup. A project also carries its own instructions and a default agent, so every chat you start inside it begins with the right context.
 
 This page also covers a companion Agent Mesh UI feature that helps you re-use work with agents: **saved prompts**. Unlike documents, prompts are not stored inside a project; they live under **Assets** in the sidebar, but they are part of the same day-to-day workflow, so they are documented together here. For scheduled agent runs, see [Scheduling Tasks (Experimental)](./scheduled-tasks.md).
 
@@ -42,6 +45,8 @@ An open project has two areas:
 
 From the workspace header you can **Edit Details** (change the name and description), **Share** the project (when sharing is enabled), and delete it. If you are not the project's owner, the editing controls are hidden and you work with the project read-only.
 
+A description can contain up to 1,000 characters, and a character count beneath the text box shows how much of the limit you've used. You can't save the project while the description is over the limit.
+
 ## Add Documents to a Project
 
 Upload your files in the project's **Knowledge** section. You can drag files onto the drop zone or select **Upload File**, then add an optional description for each file to help the agent understand its purpose.
@@ -54,7 +59,7 @@ Agent Mesh indexes these formats:
 - Microsoft Word (`.docx`) and PowerPoint (`.pptx`).
 - Text formats: Markdown, plain text, CSV, JSON, XML, YAML, and HTML.
 
-The default limit is 50 MB per file; your deployment can change it via `gateway_max_upload_size_bytes`. You can upload other file types (an image or an archive, for example), but they are stored without being indexed, so the agent can't search their contents. A scanned-image PDF with no text layer can't be indexed, because it has no text to extract. Re-add the content as a real PDF, Word, or text file.
+Each file can be up to 50 MB. You can upload other file types (an image or an archive, for example), but they are stored without being indexed, so the agent can't search their contents. A scanned-image PDF with no text layer can't be indexed, because it has no text to extract. Re-add the content as a real PDF, Word, or text file.
 
 If the agent isn't using your documents, check these items in order:
 
@@ -65,11 +70,20 @@ If the agent isn't using your documents, check these items in order:
 
 ## Set the Instructions
 
-A project's **Instructions** are a block of guidance carried into every chat started in the project: a place to set standing direction such as a persona, a preferred answer format, or rules about which documents to trust. Select **Edit** in the **Instructions** section to write them. The instructions are separate from the agent's own configured behavior; they layer the project's context on top of whichever agent runs.
+A project's **Instructions** are a block of guidance that Agent Mesh sends to the agent with the first message of each new chat you start in the project. Use them to set standing direction such as a persona, a preferred answer format, or rules about which documents to trust. Select **Edit** in the **Instructions** section to write them. The instructions are separate from the agent's own configured behavior; they layer the project's context on top of whichever agent runs.
+
+Instructions can contain up to 32,000 characters, and a character count beneath the text box shows how much of the limit you've used. You can't save the instructions while they are over the limit.
 
 ## Set a Default Agent
 
-A project has a default agent: the agent that new chats started in the project open with. The default is a convenience; you can still switch the agent on any individual chat. In the **Default Agent** section, select **Edit**, then select the agent best suited to the project's documents and the questions you expect to ask. If you leave it unset, new chats start with no agent preselected.
+A project has a default agent: the agent that new chats started in the project open with. The default is a convenience; you can still switch the agent on any individual chat.
+
+To set a default agent, perform these steps:
+
+1. In the **Default Agent** section, select **Edit**.
+2. Select the agent best suited to the project's documents and the questions you expect to ask.
+
+If you leave it unset, new chats in the project start with the agent you selected most recently, the same as chats outside a project.
 
 ## Chat in a Project
 
@@ -94,7 +108,7 @@ The export does not include chat history; only the project's documents and setti
 
 The **Prompts** area, under **Assets** in the sidebar, is where you keep prompts you use repeatedly. Save a prompt once and re-use it across conversations instead of retyping it each time, which is useful for standard questions, recurring report requests, or any instruction you send often.
 
-A saved prompt has a name, an optional description and category, the prompt text itself, and an optional chat shortcut you can type to drop the prompt straight into a new chat. Prompts keep a version history and, when prompt sharing is enabled, can be shared with your teammates. For the full sharing workflow, see [Sharing Prompts](./sharing-prompts.md). Prompts are stored per user and are not tied to any one project.
+A saved prompt has a name, an optional description and category, the prompt text itself, and an optional chat shortcut you can type to drop the prompt straight into a new chat. When prompt sharing is enabled, you can share prompts with your teammates. For the full sharing workflow, see [Sharing Prompts](./sharing-prompts.md). Prompts are stored per user and are not tied to any one project.
 
 ## Project or Knowledge Base Connector?
 

@@ -1,7 +1,10 @@
 ---
+published: true
 title: Configuring Connectors
-description: Configure shared external data sources and services—knowledge bases, databases, MCP servers, OpenAPI endpoints—and assign them to agents in Agent Mesh.
+description: Configure shared external data sources and services—knowledge bases, databases, web search, MCP servers, OpenAPI endpoints—and assign them to agents in Agent Mesh.
 sidebar_position: 0
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # Configuring Connectors
@@ -9,18 +12,20 @@ sidebar_position: 0
 Connectors allow your agents to access external data sources and services. You configure each connector with credentials and connection details for a specific system. Agents use connectors to retrieve information, execute queries, and interact with external platforms through natural language conversations.
 
 :::note
-Some connector types require outbound network access from your Agent Mesh deployment to reach external systems.
+Some connector types require outbound network access from your Solace Agent Mesh deployment to reach external systems.
 :::
 
 ## Connector Types
 
-Agent Mesh provides the following connector types, grouped into Apps (purpose-built integrations for specific products), Custom (you bring your own specification or endpoint), and Experimental (in active development).
+Agent Mesh provides the following connector types, grouped into Apps (purpose-built integrations for specific products), Custom (you bring your own specification or endpoint), and Experimental (in active development, except MongoDB, which is in the Beta stage). Web Search connectors are in the Early Access stage.
 
 ### Apps
 
 - [Amazon Bedrock Connectors](./amazon-bedrock/index.md)—retrieve context from Amazon Bedrock Knowledge Bases for Retrieval-Augmented Generation
+- [Event Mesh Connectors](./event-mesh/index.md)—send messages to backend services over a Solace event broker using Request-Reply or Publish-Subscribe
 - [SQL Connectors](./sql/index.md)—query and analyze database information using natural language
 - [Slack Connectors](./slack/index.md)—send messages and update existing messages in Slack channels
+- [Web Search Connectors (Early Access)](./web-search/index.md)—search the internet through Tavily or Exa and cite the sources
 
 ### Custom
 
@@ -29,9 +34,10 @@ Agent Mesh provides the following connector types, grouped into Apps (purpose-bu
 
 ### Experimental
 
-These connector types are in the Experimental stage and under active development. Their configuration schemas and behavior are subject to change. We recommend that you do not use these connector types in production environments.
+These connector types are in the Experimental stage and under active development, except MongoDB, which is in the Beta stage. Their configuration schemas and behavior are subject to change. We recommend that you do not use the Experimental connector types in production environments.
 
-- [Document Database Connectors (Experimental)](./document-db/index.md)—query MongoDB collections or Amazon DynamoDB tables through natural language
+- [AWS Context Connectors (Experimental)](./mcp/aws-context.md)—answer from the shared business knowledge that AWS Context builds over your AWS data
+- [Document Database Connectors](./document-db/index.md)—query MongoDB collections (Beta) or Amazon DynamoDB tables (Experimental) through natural language
 - [Graph Database Connectors (Experimental)](./graph-db/index.md)—query Neo4j or Amazon Neptune graph databases using Cypher through natural language
 - [Search Connectors (Experimental)](./search/index.md)—query Elasticsearch clusters or Amazon OpenSearch domains through natural language
 
@@ -46,11 +52,11 @@ You create connectors through the **Connectors** section of the Agent Mesh UI:
 
 Required fields vary by connector type, but all connectors require a unique name and connection credentials appropriate for the target system.
 
-After you create a connector, you can assign it to any agent in your deployment. Reusing a single connector across agents avoids duplicating connection configuration. Workflows can also reference a connector directly from a tool node in declarative config, calling its tools without an agent; see [Call Tools Directly with Tool Nodes](../workflows/cli.md#call-tools-directly-with-tool-nodes).
+After you create a connector, you can assign it to any agent in your deployment. Reusing a single connector across agents avoids duplicating connection configuration. Workflows can also reference a connector directly from a tool node in declarative config, calling its tools without an agent; see [Call Tools Directly with Tool Nodes](../workflows/cli.md#call-tools-directly-with-tool-nodes). Web Search and AWS Context connectors are the exceptions: tool nodes do not offer their tools, so use an agent node instead.
 
 ## Shared Credential Model
 
-All connector types in Agent Mesh implement a shared credential model. When you create a connector, you configure it with credentials such as database passwords, API keys, or service account tokens. All agents assigned to that connector use the connector's credentials and have identical access permissions to the external system.
+All connector types in Agent Mesh implement a shared credential model. When you create a connector, you configure it with credentials such as database passwords, API keys, or cloud service account tokens. All agents assigned to that connector use the connector's credentials and have identical access permissions to the external system. AWS Context connectors that use **Sign in with AWS (each user)** are an exception: each user signs in with their own AWS identity. For more information, see [Credentials](./mcp/aws-context.md#credentials).
 
 You cannot restrict one agent to read-only access and another agent to write access if they share the same connector. Security boundaries exist at the external system level (database permissions, API scopes, and similar controls), not at the connector assignment level within Agent Mesh.
 
@@ -84,10 +90,10 @@ Connector operations require specific role-based access control (RBAC) capabilit
 
 | Capability                 | Purpose                                 |
 | -------------------------- | --------------------------------------- |
-| `connector:_:create`       | Create connectors                       |
-| `connector:<name>:read`    | View and list connectors                |
-| `connector:<name>:update`  | Modify connectors and their credentials |
-| `connector:<name>:delete`  | Delete connectors                       |
+| `connector:*:create`       | Create connectors                       |
+| `connector:*:read`         | View and list connectors                |
+| `connector:*:update`       | Modify connectors and their credentials |
+| `connector:*:delete`       | Delete connectors                       |
 
 For detailed information about configuring role-based access control and assigning capabilities to users, see [RBAC Reference](../../reference/rbac-reference.md).
 

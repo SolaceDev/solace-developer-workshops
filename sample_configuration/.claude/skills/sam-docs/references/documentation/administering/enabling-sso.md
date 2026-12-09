@@ -1,12 +1,15 @@
 ---
+published: true
 title: Enabling Single Sign-On (SSO)
 description: Configure OpenID Connect (OIDC) single sign-on for the Agent Mesh Web UI Entrypoint, including application registration, callback URIs, the provider catalog, and the login flow.
 sidebar_position: 820
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Enabling Single Sign-On (SSO)
 
-Authentication is a property of the Web UI Entrypoint, not of the agents: the Entrypoint identifies who the user is. It performs OpenID Connect (OIDC) login in-process: it redirects the browser to your identity provider (IdP), consumes the authorization-code callback, and issues its own session token. Agent Mesh uses no separate authentication proxy.
+Authentication is a property of the Web UI Entrypoint, not of the agents: the Entrypoint identifies who the user is. It performs OpenID Connect (OIDC) login in-process: it redirects the browser to your identity provider (IdP), consumes the authorization-code callback, and issues its own session token. Solace Agent Mesh uses no separate authentication proxy.
 
 What an authenticated user can then do is a separate concern, configured using role-based access control (RBAC). For more information, see the [RBAC Reference](../reference/rbac-reference.md).
 
@@ -31,6 +34,15 @@ sequenceDiagram
 
 The Entrypoint validates the state cookie on callback, exchanges the code, reads the `email` claim to identify the user (falling back to `sub` when the IdP does not return an email), and issues its own signed access token, a JSON Web Token (JWT) signed with ES256. The browser stores that token and sends it as a bearer token on every subsequent API call. Confirm a resolved identity any time by calling `GET /api/v1/user`.
 
+### When the Agent Mesh UI Is Embedded in a Frame
+
+Identity providers block their sign-in pages from loading inside a frame (an HTML `iframe`). Microsoft Entra ID, for example, sends `X-Frame-Options: DENY`. When the Agent Mesh UI runs inside a frame on another site, login therefore never happens in the frame itself:
+
+- In a Microsoft Teams tab, login opens in the Teams sign-in window, and Teams returns the session to the tab.
+- In any other frame, login opens in a pop-up window, which passes the session back to the frame and closes.
+
+Browsers open a pop-up only in response to a user action, so when a session expires inside a frame, the Agent Mesh UI shows a **Sign in** button instead of redirecting on its own. You don't change the IdP registration or callback URI for embedded use.
+
 ## Before You Begin
 
 Register one OIDC application (a confidential client) with your IdP. Regardless of the provider console's terminology, you need:
@@ -41,7 +53,7 @@ Register one OIDC application (a confidential client) with your IdP. Regardless 
   - Local development: `http://localhost:8800/api/v1/auth/callback`
 
   The URI must match exactly, path included; otherwise the redirect fails.
-- **Scopes** `openid`, `email`, and `profile`. Add `offline_access` if you want refresh tokens.
+- **Scopes** `openid`, `email`, `profile`, and `offline_access`. The Entrypoint requests all four by default; `offline_access` lets the Agent Mesh UI renew a session without a new sign-in. Add any scope your IdP requires before it returns the group claim. For more information, see [Requesting Additional Scopes](#requesting-additional-scopes).
 - **The `email` claim** available in the `userinfo` response. The Entrypoint reads it to identify the user, falling back to the `sub` claim when no email is present.
 
 If you plan to map RBAC roles from IdP groups, also configure a group or role claim (commonly `groups`) on the client. See [Turn on RBAC After Login](#turn-on-rbac-after-login).
@@ -50,28 +62,29 @@ If you plan to map RBAC roles from IdP groups, also configure a group or role cl
 
 You express the same OIDC settings at one of two layers, depending on how you deploy:
 
-- **Kubernetes with the Helm chart**: set the camelCase `sam.oauthProvider.oidc` values (`issuer`, `clientId`, `clientSecret`). The chart injects them as the `OIDC_ISSUER`, `OIDC_CLIENT_ID`, and `OIDC_CLIENT_SECRET` environment variables, which the bundled provider catalog reads. Most production rollouts use this path.
-- **Direct runtime config**: for local runs or non-Helm deployments, declare the snake_case `providers:` catalog and the Entrypoint `app_config` keys yourself.
+- **Kubernetes with the Helm chart**: set the camelCase `sam.oauthProvider.oidc` values (`issuer`, `clientId`, `clientSecret`, and optionally `scopes`). The chart injects them as the `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and `OIDC_SCOPES` environment variables, which the bundled provider catalog reads. Most production rollouts use this path.
+- **Direct runtime config**: for local runs or non-Helm deployments, declare both the snake_case `providers:` catalog and the Entrypoint `app_config` keys yourself.
 
 Both resolve to the same runtime provider catalog. The rest of this page shows both forms where they differ.
 
 ## The Provider Catalog
 
-Configure native OIDC through a top-level `providers:` block: a map of named entries, one per IdP. The Entrypoint selects one entry via `external_auth_provider` (or, on Helm, `sam.oauthProvider.providerName`).
+Configure OIDC through a top-level `providers:` block: a map of named entries, one per IdP. The Entrypoint selects one entry via `external_auth_provider` (or, on Helm, `sam.oauthProvider.providerName`).
 
 ```yaml
-# oidc_providers.yaml — pulled into the entrypoint config with !include
+# oidc_providers.yaml - pulled into the entrypoint config with !include
 providers:
   azure:
     issuer: "${OIDC_ISSUER}"
     client_id: "${OIDC_CLIENT_ID}"
     client_secret: "${OIDC_CLIENT_SECRET}"
-    scopes: ["openid", "email", "profile", "offline_access"]
+    # Space- or comma-separated; OIDC_SCOPES replaces the list, so keep openid.
+    scopes: "${OIDC_SCOPES:-openid email profile offline_access}"
     # Pin a CA bundle for a self-signed or private-CA IdP:
     # ca_cert_path: "/etc/pki/custom-ca.pem"
-    # DEV ONLY — disables TLS validation, exposes tokens to MITM:
+    # DEV ONLY - disables TLS validation, exposes tokens to MITM:
     # insecure_skip_verify: true
-    # DEV ONLY — drops the Secure flag on the state cookie so login works
+    # DEV ONLY - drops the Secure flag on the state cookie so login works
     # over plain http://localhost. Leave unset in production.
     # dev_mode: true
 ```
@@ -156,7 +169,7 @@ Supply `${OIDC_CLIENT_SECRET}` from a Kubernetes Secret via `extraSecretEnvironm
 
 ### Auth0
 
-1. In the Auth0 Dashboard, under **Applications**, select **Create Application** and the **Regular Web Application** type.
+1. In the Auth0 Dashboard, go to **Applications**, select **Create Application**, then choose the **Regular Web Application** type.
 2. Under **Allowed Callback URLs**, add `https://<your-dns-name>/api/v1/auth/callback`.
 3. Copy the client ID and client secret from the application's **Settings** tab.
 4. Note the issuer: `https://<your-tenant>.auth0.com/` (including the trailing slash), or your custom domain.
@@ -164,13 +177,52 @@ Supply `${OIDC_CLIENT_SECRET}` from a Kubernetes Secret via `extraSecretEnvironm
 
 ### Keycloak
 
-1. In your realm, under **Clients**, select **Create client** and set the client type to **OpenID Connect**.
+1. In your realm, go to **Clients**, select **Create client**, then set the client type to **OpenID Connect**.
 2. Enable **Standard flow** and **Client authentication** (a confidential client).
 3. Under **Valid redirect URIs**, add `https://<your-dns-name>/api/v1/auth/callback`.
 4. Copy the client secret from the client's **Credentials** tab, and note the issuer: `https://<your-host>/realms/<your-realm>`.
 5. To map roles from groups, add a **Group Membership** mapper that includes a `groups` claim.
 
 If your Keycloak instance (or any IdP) uses a self-signed or private certificate authority (CA) certificate, pin its CA bundle with `ca_cert_path` on the catalog entry. For more information about trusting an internal CA or a self-signed IdP, see [Configuring TLS](./tls.md).
+
+## Requesting Additional Scopes
+
+By default, the Entrypoint requests the `openid`, `email`, `profile`, and `offline_access` scopes at login. Some IdPs return the group claim only when the Entrypoint also requests a dedicated scope, commonly named `groups`. To request it, replace the scope list with the full list of scopes you need: on Kubernetes, set the `sam.oauthProvider.oidc.scopes` Helm value; in other deployments, set the `OIDC_SCOPES` environment variable to the scopes, separated by spaces or commas. If your IdP rejects `offline_access`, leave it out of the list; users must then log in again each time their access token expires. For more information, see [Session Lifetime](#session-lifetime).
+
+:::warning
+The scope list you set replaces the default list rather than adding to it. Always include `openid`. Without it, the IdP issues no ID token, so login can fail at the `userinfo` step or lose claims that only the ID token carries, such as groups.
+
+Agent Mesh 2.569.0 and later read the scope list. An earlier Agent Mesh image ignores both `OIDC_SCOPES` and the `sam.oauthProvider.oidc.scopes` value without an error and requests only the default scopes.
+
+On Kubernetes:
+
+- Use Helm chart 2.4.1 or later, which installs Agent Mesh 2.569.0 or later. Chart 2.4.0 accepts the `scopes` value but installs an earlier image.
+- If you override `samDeployment.gwe.image.tag` or `samDeployment.gwe.image.digest`, check that the running Entrypoint Executor pods use an Agent Mesh image of 2.569.0 or later, for example, by running `kubectl get pods -l app.kubernetes.io/component=gwe -o jsonpath='{.items[*].spec.containers[*].image}'`. With a digest override, the output shows the digest rather than the version, so confirm that the digest belongs to a 2.569.0 or later build.
+:::
+
+On Kubernetes, set the list with the `sam.oauthProvider.oidc.scopes` Helm value, one scope per entry:
+
+```yaml
+# Agent Mesh Helm values
+sam:
+  oauthProvider:
+    oidc:
+      scopes: ["openid", "email", "profile", "offline_access", "groups"]
+```
+
+Helm rejects the values when a non-empty list omits `openid`, when an entry is empty or contains a space or a comma, or when `environmentVariables.OIDC_SCOPES` is also set. If you move the list from `environmentVariables.OIDC_SCOPES` to the `scopes` value, remove the `OIDC_SCOPES` entry in the same upgrade.
+
+If `helm upgrade` rejects `scopes` as an unknown property, your chart predates the value. The `OIDC_SCOPES` variable takes effect only with an Agent Mesh image of 2.569.0 or later. Set it through `environmentVariables`:
+
+```yaml
+# Agent Mesh Helm values
+environmentVariables:
+  OIDC_SCOPES: "openid email profile offline_access groups"
+```
+
+In runtime config, set `scopes` on the catalog entry, either as a list or as a string of scopes separated by spaces or commas. The `OIDC_SCOPES` variable takes effect only when the entry's `scopes` value reads it, as in the catalog example in [The Provider Catalog](#the-provider-catalog). An entry with a literal `scopes` value ignores the variable. MCP entrypoints that use the same catalog entry request the same scopes.
+
+After you change the scope list, some IdPs prompt each user for consent again at their next login. To confirm which scopes the Entrypoint requests, check the `scope` parameter in the redirect that `/api/v1/auth/login` returns.
 
 ## Turn on RBAC After Login
 
@@ -180,6 +232,23 @@ Login establishes identity; RBAC controls access. After the handshake works with
 - Helm: set `sam.authorization.enabled: true`.
 
 To assign roles from IdP group claims, map claim values to roles: on Kubernetes, apply an `rbacClaimMapping` resource with `sam config apply`; in runtime config, set the `idp_claims_config` block, including `claim_key` (it has no built-in default). For the scope model, role authoring, and claim-to-role mapping, see the [RBAC Reference](../reference/rbac-reference.md).
+
+## Session Lifetime
+
+Two settings in the Entrypoint `app_config` control how long a login lasts:
+
+```yaml
+# Web UI entrypoint runtime config
+sam_access_token:
+  ttl_seconds: 3600            # lifetime of one access token
+  idle_timeout_seconds: 14400  # log out after this much inactivity; 0 turns the timeout off
+```
+
+The `ttl_seconds` setting is the lifetime of each access token. The Agent Mesh UI renews the token in the background, so this setting does not end a session on its own. The `idle_timeout_seconds` setting ends a session after this many seconds without keyboard, pointer, or scrolling activity: the Agent Mesh UI logs the user out and shows the message "You were signed out after a period of inactivity. Sign in again to continue." The Entrypoint also refuses to renew a session whose access token is older than the idle timeout and caps the token lifetime at that value. The default idle timeout is 14,400 seconds (4 hours). On Kubernetes, set it through the `SESSION_IDLE_TIMEOUT_SECONDS` environment variable in the `environmentVariables` value of the Helm chart. The Agent Mesh CLI follows the same idle timeout and prompts you to run `sam auth login` again.
+
+:::note
+The idle timeout ends the Agent Mesh session, not the session at your IdP. When the user selects **Sign in** again, an IdP session that is still valid signs them back in without a password prompt. To require a fresh login after inactivity, also set a sign-in frequency or inactivity policy at the IdP.
+:::
 
 ## Verify
 
@@ -213,6 +282,9 @@ To check OIDC connectivity before the first login, run `sam doctor -v`, which ch
 | Login fails with "Invalid or expired state" over plain HTTP | The state cookie carries the `Secure` flag, dropped by the browser on `http://localhost` | Set `dev_mode: true` on the catalog entry (development only) |
 | API calls return 401 and the log shows `IdP token validation failed; returning 401` | The stored token is expired or invalid; both Agent Mesh (ES256) token validation and the IdP-token fallback rejected it | Clear browser storage and log in again |
 | Startup WARN: `external_auth_service_url` is no longer supported and will be ignored | A legacy configuration key is still present | Remove `external_auth_service_url`; use the `providers:` catalog instead |
+| In an embedded Agent Mesh UI, the sign-in screen shows "Allow pop-ups for this site, then select Sign in." | The browser blocked the sign-in pop-up | Allow pop-ups for the Agent Mesh site, then select **Sign in** |
+| In an embedded Agent Mesh UI, the sign-in screen shows "Your browser blocked storing the session for this embedded app." | The browser blocks third-party cookies and site data for sites embedded in other sites, or private browsing is on | Allow third-party cookies and site data for the Agent Mesh site, or turn off private browsing, then select **Sign in** |
+| In a Microsoft Teams tab, the sign-in screen shows "Sign-in did not finish. Select Sign in to try again." | The Teams sign-in window was closed or canceled before login completed | Select **Sign in** and complete the login in the Teams sign-in window |
 
 ## What Next?
 

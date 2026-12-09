@@ -1,12 +1,15 @@
 ---
+published: true
 title: Microsoft Teams Entrypoints with the CLI
 description: Define a Microsoft Teams entrypoint as declarative-config YAML and apply it into Agent Mesh with sam config.
 sidebar_position: 2
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Microsoft Teams Entrypoints with the CLI
 
-To create and manage Teams entrypoints from the Agent Mesh UI, and to understand the deployment lifecycle and shared model that every entrypoint type follows, see [Microsoft Teams Entrypoints](./index.md), and [Configuring Entrypoints](../index.md). This page covers authoring a Teams entrypoint as *declarative config*: the YAML specific to the `entrypoint` kind with `type: teams`, applied to Agent Mesh with `sam config apply`.
+To create and manage Teams entrypoints from the Solace Agent Mesh UI, and to understand the deployment lifecycle and shared model that every entrypoint type follows, see [Microsoft Teams Entrypoints](./index.md), and [Configuring Entrypoints](../index.md). This page covers authoring a Teams entrypoint as *declarative config*: the YAML specific to the `entrypoint` kind with `type: teams`, applied to Agent Mesh with `sam config apply`.
 
 The example on this page is the same `Company Assistant` entrypoint that the Agent Mesh UI page builds, so you can compare the two paths directly.
 
@@ -44,7 +47,6 @@ description: Teams bot that routes messages to the company-wide orchestrator age
 spec:
   type: teams
   slug: company-assistant
-  deploy: true
   values:
     default_agent_name: orchestrator-agent
     microsoft_app_id: "12345678-1234-1234-1234-123456789abc"
@@ -68,7 +70,7 @@ The top-level `name` and `description` identify the entrypoint; `description` is
 | `values.initial_status_message` | The message posted while the agent is thinking. Defaults to `Processing your request...`. Leave empty to suppress the placeholder. |
 | `values.enable_typing_indicator` | `true` (the default) shows "is typing" while the agent works. `false` disables it. YAML bool, unquoted. |
 | `values.max_download_file_size_mb` | Cap on inbound file attachments in MB. Defaults to `100`; accepts values from `1` to `500`. |
-| `deploy` | When `true`, apply creates the entrypoint and brings its endpoint online. Set it to `false` to save the entrypoint without exposing the endpoint. |
+| `deploy` | This field has no effect. The `sam config apply` command accepts it only so that older files still apply, and deploys every entrypoint that it creates or updates. To save the entrypoint without deploying it, run `sam config apply --no-deploy`, which skips deployment for every resource in the manifest. |
 
 Reference the client secret through the environment so the YAML is safe to commit. Provide the real value when you run `sam config apply`.
 

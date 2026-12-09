@@ -3,17 +3,19 @@ published: true
 title: Architecture Overview
 description: "A high-level tour of the Agent Mesh runtime: three workload classes, an event broker between them, where state lives, and the deployment shapes that follow."
 sidebar_position: 510
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # Architecture Overview
 
-This page is the high-level tour. It names the workload classes, shows how they meet, and points you at the concept page that owns each one in detail. If you want the full picture of any single piece, follow the cross-links. Each section has a deep-dive home elsewhere in Understanding Agent Mesh.
+This page is the high-level tour. It names the workload classes, shows how they meet, and points you at the concept page that owns each one in detail. If you want the full picture of any single piece, follow the cross-links. Each section has a deep-dive home elsewhere in Understanding Solace Agent Mesh.
 
 ## Three Long-Running Workload Classes
 
-A Solace Agent Mesh deployment is built from three workload classes. In production they run as separate processes; in desktop mode they collapse into one process with the same internal boundaries. The role of each is the same in every layout:
+An Agent Mesh deployment is built from three workload classes. In production they run as separate processes; in desktop mode they collapse into one process with the same internal boundaries. The role of each is the same in every layout:
 
-- **Entrypoint Executor** — hosts one or more **entrypoints** at the edge of the deployment. Each entrypoint terminates one transport (Web UI HTTP and Server-Sent Events (SSE), Slack, Teams, email, Model Context Protocol (MCP), event mesh), authenticates the user, attaches a session, and publishes onto the event broker. The Entrypoint Executor is the only workload exposed to the outside world.
+- **Entrypoint Executor** — hosts one or more **entrypoints** at the edge of the deployment. Each entrypoint terminates one transport (Web UI HTTP and Server-Sent Events (SSE), Slack, Teams, Model Context Protocol (MCP), event mesh), authenticates the user, attaches a session, and publishes onto the event broker. The Entrypoint Executor is the only workload exposed to the outside world.
 - **Agent-Workflow Executor** — loads agent configurations, runs the large language model (LLM) loop, dispatches tool calls, and executes workflows. One Agent-Workflow Executor process can host many agents at once. The Agent-Workflow Executor holds the LLM credentials and the agent's reasoning state, so nothing outside trust reaches it directly.
 - **Secure Tool Runtime** — executes remote tools (Python scripts and Go binaries) as sandboxed subprocesses. The split exists so a misbehaving or malicious tool cannot reach Agent-Workflow Executor memory or the agent's session.
 
@@ -25,7 +27,7 @@ For the three workload classes in full, including the trust boundaries between t
 
 The split into three workload classes is also a trust boundary:
 
-- **The Entrypoint Executor is the trust edge.** The entrypoint authenticates every external request (Web UI, Slack, Teams, email, MCP, event mesh). OpenID Connect (OIDC) underpins browser logins; transport-specific credentials cover the rest. RBAC at the entrypoint decides which agents, tools, and endpoints a request can reach before the entrypoint publishes anything onto the event broker.
+- **The Entrypoint Executor is the trust edge.** The entrypoint authenticates every external request (Web UI, Slack, Teams, MCP, event mesh). OpenID Connect (OIDC) underpins browser logins; transport-specific credentials cover the rest. RBAC at the entrypoint decides which agents, tools, and endpoints a request can reach before the entrypoint publishes anything onto the event broker.
 - **The Agent-Workflow Executor holds the agent's secrets.** LLM credentials, session secrets, and the agent's reasoning state never leave the Agent-Workflow Executor. Nothing outside the workload class talks to it directly; the event broker hop is the only inbound path.
 - **The Secure Tool Runtime is the tool sandbox.** Each remote tool invocation runs as a separate subprocess with OS-level isolation. A tool that crashes, hangs, or attempts to leak its environment cannot reach Agent-Workflow Executor memory or the session.
 
@@ -46,7 +48,7 @@ The following topology shows what a production deployment looks like at a glance
 ```mermaid
 flowchart LR
   user[User / Browser]
-  client[Slack / Teams / email / MCP client]
+  client[Slack / Teams / MCP client]
   llm[Large language models]
   ext[MCP servers / OpenAPI APIs]
 
@@ -77,7 +79,7 @@ Two persistence surfaces back the runtime. Each has its own configuration knobs 
 
 | Surface | What it holds | Backends |
 |---|---|---|
-| Sessions | Per-conversation history, task checkpoints, message metadata. Owned by the Entrypoint Executor. | SQLite, PostgreSQL, in-memory |
+| Sessions | Per-conversation history and message metadata. Owned by the Entrypoint Executor. | SQLite, PostgreSQL, in-memory |
 | Artifacts | Versioned blobs an agent produces or consumes (documents, images, data sets). The Entrypoint Executor, Agent-Workflow Executor, and Secure Tool Runtime all read and write through one artifact service. | Filesystem, S3, GCS, Azure Blob, in-memory |
 
 Both surfaces have their own concept pages. [Sessions](./sessions.md) covers conversation persistence and history compaction; [Artifacts](./artifacts.md) covers versioned blob storage and cross-process visibility. The configuration knobs that select a specific backend live in [Configuring Agent Mesh](../installing/configure.md).
@@ -87,7 +89,7 @@ Both surfaces have their own concept pages. [Sessions](./sessions.md) covers con
 Agent Mesh ships in three deployment shapes. The component code is identical across all three; only the event broker transport and the process boundary change.
 
 - **Desktop mode.** One process containing the Entrypoint Executor, Agent-Workflow Executor, Secure Tool Runtime, and an in-memory event broker as goroutines, behind a graphical interface. The default for local development and evaluation; see [Installing the Desktop Bundle](../installing/desktop.md). Single replica by design.
-- **Distributed deployment.** Separate OS processes for the Entrypoint Executor, Agent-Workflow Executor, Secure Tool Runtime, and the Platform service, connected by a real Solace event broker. Each workload class scales on its own axis: the Entrypoint Executor on connection count, the Agent-Workflow Executor on LLM workload, the Secure Tool Runtime on tool concurrency.
+- **Distributed deployment.** Separate OS processes for the Entrypoint Executor, Agent-Workflow Executor, and Secure Tool Runtime, connected by a real Solace event broker. Each workload class scales on its own axis: the Entrypoint Executor on connection count, the Agent-Workflow Executor on LLM workload, the Secure Tool Runtime on tool concurrency.
 - **Kubernetes.** The recommended production target. A Helm chart deploys one pod per workload class against an external Solace event broker, with per-workload replicas, external storage for sessions (PostgreSQL) and artifacts (S3, GCS, or Azure Blob), and a single ingress in front. The Agent-Workflow Executor and Secure Tool Runtime scale horizontally without coordination. The Entrypoint Executor is single-replica and requires load-balancer session affinity for multi-pod deployments. For the full walkthrough, see [Deploying with Kubernetes](../installing/kubernetes/index.md).
 
 In the Kubernetes deployment shape, two container images back these workload classes:

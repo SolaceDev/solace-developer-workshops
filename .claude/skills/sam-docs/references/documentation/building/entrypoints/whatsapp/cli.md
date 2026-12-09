@@ -3,6 +3,8 @@ published: true
 title: WhatsApp Entrypoints with the CLI
 description: Define a WhatsApp entrypoint as declarative-config YAML and apply it into Agent Mesh with sam config.
 sidebar_position: 3
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # WhatsApp Entrypoints with the CLI
@@ -11,7 +13,7 @@ sidebar_position: 3
 This feature is in the Early Access stage and under active development. Configuration schemas and behavior are subject to change. We recommend that you do not use this feature in production environments.
 :::
 
-This page covers authoring a WhatsApp entrypoint for Solace Agent Mesh as *declarative config*: the YAML specific to the `entrypoint` kind with `type: whatsapp`, applied with `sam config apply`. To create and manage WhatsApp entrypoints from the Agent Mesh UI instead, and to understand the deployment lifecycle and shared model that every entrypoint type follows, see [WhatsApp Entrypoints (Early Access)](./index.md) and [Configuring Entrypoints](../index.md). For the `sam config plan`, `apply`, and `pull` workflow that applies to every kind, see [Managing Configuration as Code (Early Access)](../../declarative-config/index.md).
+This page covers authoring a WhatsApp entrypoint for Solace Agent Mesh as *declarative config*: the YAML specific to the `entrypoint` kind with `type: whatsapp`, applied with `sam config apply`. To create and manage WhatsApp entrypoints from the Agent Mesh UI instead, and to understand the deployment lifecycle and shared model that every entrypoint type follows, see [WhatsApp Entrypoints (Early Access)](./index.md) and [Configuring Entrypoints](../index.md). For the `sam config plan`, `apply`, and `pull` workflow that applies to every kind, see [Managing Configuration as Code](../../declarative-config/index.md).
 
 The first example on this page defines the same `Support Line` entrypoint that the Agent Mesh UI procedure creates, so you can compare the CLI and UI approaches directly. For the Agent Mesh UI procedure, see [Creating a WhatsApp Entrypoint](./index.md#creating-a-whatsapp-entrypoint).
 
@@ -28,7 +30,7 @@ You also need the following items from Meta:
 
 For the full walkthrough, see the [Prerequisites](./index.md#prerequisites) section of the Agent Mesh UI page.
 
-Decide how the entrypoint identifies senders before you write the file. The default matches each sender to an Agent Mesh user through the `phone_number` claim that your identity provider issues. The alternative runs every message as one system user. For more information about the two modes, see [Choosing How Senders Are Identified](./sender-identity.md#choosing-how-senders-are-identified).
+Decide how the entrypoint identifies senders before you write the file. The default matches each sender to an Agent Mesh user through the `phone_number` claim that your identity provider issues. The alternative runs every message as one service account. For more information about the two modes, see [Choosing How Senders Are Identified](./sender-identity.md#choosing-how-senders-are-identified).
 
 The entrypoint references an agent by name. The following example routes to an `orchestrator-agent`; substitute the name of an agent already deployed in your mesh.
 
@@ -72,7 +74,7 @@ The top-level `name` and `description` fields identify the entrypoint. The `desc
 |---|---|
 | `type` | The entrypoint type. Set to `whatsapp` for a WhatsApp entrypoint. Immutable after creation. |
 | `slug` | The URL-stable path segment in the webhook URL, `/gw/<slug>/webhook`. Use 3 to 63 lowercase letters, digits, and dashes, starting with a letter and ending with a letter or digit. The values `api`, `gw`, `health`, `oauth`, and `well-known` are reserved. When you omit it, the URL uses the entrypoint's universally unique identifier (UUID). On a deployment that serves entrypoints under the Agent Mesh host, set it so that the webhook URL registered in Meta stays the same if you delete and recreate the entrypoint. Agent Mesh ignores a change to `slug` after the entrypoint exists. |
-| `deploy` | Accepted, but `sam config apply` deploys every entrypoint that it creates or updates, regardless of the value of this field. To save the entrypoint without bringing its webhook online, run `sam config apply --no-deploy`, which skips deployment for every resource in the manifest. |
+| `deploy` | This field has no effect. The `sam config apply` command accepts it only so that older files still apply, and deploys every entrypoint that it creates or updates. To save the entrypoint without bringing its webhook online, run `sam config apply --no-deploy`, which skips deployment for every resource in the manifest. |
 | `values.phone_number_id` | The numeric Cloud API ID of the business phone number, as digits only. This ID is neither the phone number nor the WhatsApp Business Account ID. Quote it so that YAML reads it as a string. Required. |
 | `values.access_token` | The bearer credential for outbound Graph API calls. Use a Meta system user access token rather than the temporary token, which expires within 24 hours. Required. |
 | `values.app_secret` | The Meta app secret, which the entrypoint uses to verify the signature on every inbound webhook. Required. |
@@ -83,7 +85,7 @@ The top-level `name` and `description` fields identify the entrypoint. The `desc
 | `values.identity_claim_key` | The identity provider claim that the sender's value must equal. A `phone` lookup requires `phone_number`, which is also its default. A `wa_username` lookup requires a claim that you name, and that claim cannot be `phone_number`. |
 | `values.contact_request_template` | The name of an approved message template with a **Share Contact Info** button, which the entrypoint sends to a sender whose phone number WhatsApp withholds. Available with a `phone` lookup only. |
 | `values.contact_request_template_language` | The language code of the approved template translation, matched exactly. Defaults to `en_US`. Requires `contact_request_template`. |
-| `values.run_as` | The name of the system user that every message runs as, which switches the entrypoint to the System user mode. You cannot combine it with `identity_lookup_key`, `identity_claim_key`, or the contact request fields. |
+| `values.run_as` | The name of the Agent Mesh service account that every message runs as, which switches the entrypoint to **Service account** mode. You cannot combine it with `identity_lookup_key`, `identity_claim_key`, or the contact request fields. |
 | `values.responseFormat` | The formatting guidance that Agent Mesh gives agents with each task. An agent applies it only when its configuration sets `injectResponseFormat: true` under `additionalConfigurations`, and the built-in agents set it. When you omit the field, Agent Mesh stores its WhatsApp default, which tells agents to avoid headings, tables, and Markdown links and to return the files they create. Set your own text to change the guidance, or set `""` to remove it. |
 | `values.systemPurpose` | Text that describes what the entrypoint is for, which Agent Mesh gives agents with each task. An agent applies it only when its configuration sets `injectSystemPurpose: true` under `additionalConfigurations`, and the built-in agents set it. Unset by default. |
 
@@ -95,9 +97,9 @@ The 25 MB limit on inbound and outbound media is fixed for an entrypoint that yo
 
 To list the WhatsApp fields with their types and validation, run `sam config schema show entrypoint --type whatsapp`. To print a templated starting file, run `sam config schema example entrypoint --type whatsapp`.
 
-### Running Every Message as a System User
+### Running Every Message as a Service Account
 
-To serve anyone who messages the number, set `run_as` instead of the identity fields. The following file defines a public entrypoint that runs every message as the `whatsapp-public` system user:
+To serve anyone who messages the number, set `run_as` instead of the identity fields. The following file defines a public entrypoint that runs every message as the `whatsapp-public` service account:
 
 ```yaml
 # entrypoints/public-line.yaml
@@ -116,10 +118,10 @@ spec:
     run_as: whatsapp-public
 ```
 
-Declare the `whatsapp-public` system user with the `systemUser` kind, and grant it a role whose scopes allow only the agents that the entrypoint must reach. Until the system user exists, the entrypoint refuses every message. For an example role and system user, see [Restricting an Entrypoint to Specific Agents](../../../administering/enabling-rbac.md#restricting-an-entrypoint-to-specific-agents). To return the entrypoint to identity provider lookup, delete the `run_as` line and apply again.
+Declare the `whatsapp-public` service account with the `serviceAccount` kind, and grant it a role whose scopes allow only the agents that the entrypoint must reach. Until the service account exists, the entrypoint refuses every message. For an example role and service account, see [Restricting an Entrypoint to Specific Agents](../../../administering/enabling-rbac.md#restricting-an-entrypoint-to-specific-agents). To return the entrypoint to identity provider lookup, delete the `run_as` line and apply again.
 
 :::warning
-A System user entrypoint cannot ask a sender to authorize a tool. A tool that requires a delegated credential fails there unless a person authorized one for the system user, which every sender then shares. For more information, see [System User](./sender-identity.md#system-user).
+An entrypoint in **Service account** mode cannot ask a sender to authorize a tool. A tool that requires a delegated credential fails there unless a person authorized one for the service account, which every sender then shares. For more information, see [Service Account](./sender-identity.md#service-account).
 :::
 
 ## Apply and Verify
@@ -155,6 +157,6 @@ You have a WhatsApp entrypoint defined as version-controllable YAML and deployed
 
 To decide how the entrypoint identifies senders, or to revoke a person's WhatsApp access, see [Identifying WhatsApp Senders](./sender-identity.md).
 
-To manage the roles and system users that the entrypoint uses in the same repository, declare them as access-control kinds. For more information, see [Managing Users and Roles with the CLI](../../user-management/cli.md).
+To manage the roles and service accounts that the entrypoint uses in the same repository, declare them as access-control kinds. For more information, see [Managing Users and Roles with the CLI](../../user-management/cli.md).
 
 To configure WhatsApp entrypoints from the Agent Mesh UI instead, use the **Entrypoints** page. For more information, see [WhatsApp Entrypoints (Early Access)](./index.md).

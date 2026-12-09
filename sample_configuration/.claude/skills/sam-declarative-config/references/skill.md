@@ -18,13 +18,15 @@ skills/
   <name>/
     SKILL.md           required: YAML frontmatter holds name/description
     references/        optional: per-topic detail markdown
-    assets/            optional: prompt templates, images, helper scripts
+    assets/            optional: report templates, images, helper scripts
 ```
 
-Files under `assets/` can also be **templates**: an asset paired with a
-`<name>.template.yaml` sidecar ships a report/document template the agent fills
-and renders, with no generation code. See `skill-asset-templates.md` for the
-sidecar contract and a worked example.
+Files under `assets/` can also be **templates**: a single packaged `.samt`
+file ships a report/document template the agent fills and renders, with no
+generation code. The `.samt` is produced by the `package_template` tool and
+carries its contract internally; copy it into `assets/` as-is. See
+`skill-asset-templates.md` for the layout and where the contract is
+documented.
 
 The manifest entry under `resources.skills:` names the skill; the
 matching directory under `skills/<name>/` carries the body. The
@@ -63,23 +65,65 @@ will surface a plan-time dangling-reference error until updated.
    field). Re-uploads against an existing skill reuse the same upload endpoint.
 3. The platform validates the ZIP server-side: SKILL.md must be at the
    root, and its frontmatter `name` becomes the persisted skill name.
+4. Before it writes any agents, apply waits for every skill it uploaded
+   to reach `discoveryStatus = ready`, up to 30 seconds in all. Until the
+   Secure Tool Runtime has scanned a bundle, the platform rejects an
+   agent's `skillConfigs` for that skill's bundled tools. A skill that
+   ends `failed`, is still `pending` when the wait runs out, or whose
+   status apply cannot read, is reported as a failed skill, and apply
+   does not write the agents whose `skillRefs` name it. The platform log
+   records why a scan failed. An older platform that refuses to report a
+   skill's status to an API key (HTTP 403) gets no wait, and apply prints
+   a warning saying so.
 
 Re-uploads are hash-diffed: the reconciler compares the local bundle's
-SHA-256 against the platform-stored `SkillDetailResponse.contentHash`
+SHA-256 against the platform's stored content hash (`contentHash`)
 and skips the upload when they match, so an unchanged skill plans as a
 no-op instead of bouncing through pending→ready and redeploying every
 bound agent. A description-only edit PATCHes metadata but skips the
 upload. A skill stuck in `discoveryStatus: failed` always re-uploads to
-retrigger the STR scan.
+retrigger the Secure Tool Runtime scan.
 
 ## Pull flow
 
 `sam config pull` downloads each skill's ZIP and unpacks it under
-`skills/<name>/`. The bundle's SKILL.md (with its frontmatter) is
-written verbatim. If the platform has no uploaded bundle yet
-(discovery_status == "created") or the unpack fails, pull writes a
-synthesized SKILL.md from the platform's stored name/description so
-the user can re-author the bundle locally.
+`skills/<name>/`. The platform redacts the values in a skill's `tools:`
+entries that it recognises as credentials, and they come back as
+`<REDACTED>`: values under secret-named keys (`api_key`, `token`,
+`password`), values in `auth`, `headers` and environment-variable maps
+other than known-safe settings, and credential-shaped values such as a
+`Bearer` token, a JWT, a private key, or a URL that embeds a password or
+token. A value it does not recognise is returned as stored, even one
+apply resolved from a `${VAR}` or `vault://` reference, so put
+credentials in `auth`, `headers` or `environment_variables`, or under a
+key that names them, and write them as references there. Pull rewrites
+each `<REDACTED>`, in every SKILL.md in the bundle, as a
+`${SKILL_<SKILL>_<TOOL>_<FIELD>}` placeholder and lists it with the
+other secret placeholders; set those variables before `sam config apply`.
+Everything else in SKILL.md is written as stored.
+
+When a skill's download or unpack fails and the output directory already
+holds `skills/<name>/`, pull leaves that directory unchanged (also under
+`--force`), keeps the skill in the manifest and prints a warning. A skill the
+platform has no uploaded bundle for yet is pulled as a synthesized SKILL.md
+built from its stored name/description, so you can author the bundle
+locally.
+
+Any other failure with no local copy (a server error, an unreadable bundle, or
+the platform refusing to export a SKILL.md whose frontmatter uses YAML
+anchors, aliases or merge keys, or has no closing `---` line, because it
+cannot redact it safely) writes no files for that skill and warns. The
+skill stays in the manifest, so plan and apply fail for it until you add
+`skills/<name>/` or remove it from the manifest; removing it lets `--prune`
+delete the skill from the platform.
+
+A `<REDACTED>` value applied back unchanged keeps the stored value, but
+only when the rest of that tool entry is identical to what is stored and
+every secret in the entry is still `<REDACTED>`. Change anything else in
+the entry (an endpoint, a header, an environment variable), or supply one
+of its secrets as a real value, and apply is rejected until you leave all
+of the tool's secrets as `<REDACTED>` or supply all of them as real values
+or `${VAR}` references.
 
 
 ## Frontmatter shape
@@ -88,7 +132,7 @@ Each `<skill>/SKILL.md` begins with YAML frontmatter the platform reads:
 
 ```yaml
 ---
-name: my-skill            # required, kebab-case
+name: my-skill            # required; a letter, then letters, digits, - or _
 description: One-line summary used by the harness for skill discovery.
 # tags: [optional, list]   # optional; surfaced in skill listings
 ---

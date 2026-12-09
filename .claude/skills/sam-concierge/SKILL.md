@@ -2,7 +2,7 @@
 name: sam-concierge
 description: Use when someone describes an outcome they want from Solace Agent Mesh in their own words rather than Agent Mesh vocabulary — "I want an assistant that…", "search my data in Salesforce / our database", "a workflow that listens to events, filters them, and stores results", "let my team talk to it from Slack", "have my Agent Mesh agent run automatically every morning / on a schedule", "just let me try it", "now run it for the whole team" — or is unsure where some information should live ("should this go in the agent or a tool?", "where do I put my documents?", "how does it remember a user between chats?") — or when it is unclear which sam-* skill serves an Agent Mesh request. Covers making an Agent Mesh agent or workflow run on a recurring schedule (Agent Mesh has its own Scheduled Task feature — this is not an OS cron / Claude Code cron job). Not for troubleshooting symptoms (something is broken/failing) or for users already naming a specific Agent Mesh construct.
 metadata:
-  version: main-v2.381.3
+  version: 2.660.0
 ---
 
 # sam-concierge
@@ -23,7 +23,7 @@ Apply these five questions to every ask. Most asks touch 1–2 rows; composite a
 | What does it **do**? (single assistant? multi-step pipeline?) | agent vs workflow | `sam-author-agent` |
 | What does it **reach**? (data, APIs, sending messages) | outbound; connector (no-code, platform-managed) vs tool (inline, custom code) | connector → `sam-connectors`; custom code/toolsets → `sam-tools-and-skills` |
 | Where does it **run**? (my machine vs shared/for the team) | install vs deploy | `sam-install-run` / `sam-deploy` |
-| Who **governs** or **runs** it? (redeploy/undeploy a running agent; login, permissions, secrets, upgrades) | operator config + runtime lifecycle | `sam-operate` |
+| Who **governs** or **runs** it? (redeploy/undeploy a running agent; login, permissions, what it may spend on models, secrets, upgrades) | operator config + runtime lifecycle | `sam-operate` |
 
 **Symptom asks bypass this table.** "Something is broken / failing / not responding / 500ing / timing out", or "show me what this task did" → route directly to `sam-troubleshoot` (it owns diagnosis + task event logs). The concierge decomposes *build* intent; it does not diagnose.
 
@@ -50,8 +50,9 @@ A second routing axis. When the user has *information* — instructions, documen
 ## Discriminators (routing logic — NEVER ask the user in these terms)
 
 - **Inbound vs outbound.** The same external system (Slack, MCP, event mesh, REST) can be an entrypoint, a tool, or a connector. Entrypoint = inbound (users/events reach agents). Tool/connector = outbound (agent reaches services). "Message comes in from Slack" → entrypoint; "agent posts to Slack" → connector.
-- **Connector vs tool.** Connector = platform-managed, credentialed, reusable, no code — the default for reaching data (SQL, knowledge bases, search, document/graph DBs, REST APIs via OpenAPI, remote MCP, Slack, event mesh) → `sam-connectors`. Tool = inline on one agent, including custom Go/Python code → `sam-tools-and-skills`. **Prefer connectors for data access; reach for custom code only when no connector type fits.**
-- **OpenAPI is a tool/connector kind, not an entrypoint.** Entrypoint types: httpsse (WebUI), mcp, webhook, slack, teams, event_mesh. (The platform's type token is `event_mesh` with an underscore; the runtime package is spelled `eventmesh`.)
+- **Connector vs tool.** Connector = platform-managed, credentialed, reusable, no code — the default for reaching data (SQL, knowledge bases, search, internet search with citations, document/graph DBs, REST APIs via OpenAPI, remote MCP, Slack, event mesh) → `sam-connectors`. Tool = inline on one agent, including custom Go/Python code → `sam-tools-and-skills`. **Prefer connectors for data access; reach for custom code only when no connector type fits.**
+- **OpenAPI is a tool/connector kind, not an entrypoint.** Entrypoint types: httpsse (WebUI), mcp, webhook, slack, teams, event_mesh, agent_link. (The platform's type token is `event_mesh` with an underscore; the runtime package is spelled `eventmesh`.)
+- **An agent built somewhere else is an entrypoint ask.** "I already have an agent in LangGraph / CrewAI / my own code and want it on the mesh" is not authoring (`sam-author-agent`): the agent keeps running where it is and joins through an `agent_link` entrypoint (early access) → `sam-entrypoints`.
 - **A time-based schedule is NOT an entrypoint.** "Run every morning", "daily at 9am", "on a schedule / cron", "kick it off automatically once a day" → a Agent Mesh **Scheduled Task** (one-time / cron / interval), fired by Agent Mesh's own in-product scheduler against an agent or workflow. There is no schedule/cron/timer entrypoint type, so do not route recurring-run asks to `sam-entrypoints`; and this is Agent Mesh's built-in feature, not an OS `cron`/`launchd` job or a Claude Code cron routine — do not deflect to those. Set it up no-code via the Agent Mesh UI **scheduled-task builder**, or give the agent the `scheduling_tools` built-in group (the `schedule_task` capability) so it can schedule runs on request → `sam-author-agent`. "Something external happens and the agent reacts" (a broker/event-mesh message, an inbound call) is different — that IS an entrypoint (`sam-entrypoints`).
 - **Multi-step automation ("listen → filter → store", "research → summarize → post") is a Agent Mesh workflow** (DAG with switch/map/loop nodes). It is in-product — do not deflect to other Solace products or suggest Agent Mesh is the wrong layer.
 - **Install vs deploy:** "are others depending on this instance?" No → install (desktop first). Yes → deploy (Helm first).
@@ -62,12 +63,12 @@ A second routing axis. When the user has *information* — instructions, documen
 |---|---|---|
 | `sam-install-run` | local trial: desktop app | installed |
 | `sam-author-agent` | agents and workflows (builder UI → declarative config) | installed |
-| `sam-connectors` | no-code outbound connections (9 types: sql, knowledge_base, document_db, graph_db, search, api, mcp, slack, event_mesh) | installed |
+| `sam-connectors` | no-code outbound connections (10 types: sql, knowledge_base, document_db, graph_db, search, web_search, api, mcp, slack, event_mesh) | installed |
 | `sam-projects` | Projects: upload your own documents (no code) so an assistant answers from them — create a project, upload files, built-in search. The no-code documents path; distinct from the `sam config` directory and the Bedrock knowledge_base connector | installed |
 | `sam-tools-and-skills` | custom Go/Python STR tools, inline OpenAPI tools, toolsets, skill bundles | installed |
-| `sam-entrypoints` | inbound reachability: slack, teams, event_mesh, webhook (+ early-access mcp; + entrypoint auth). Web chat UI is built-in, never created | installed |
+| `sam-entrypoints` | inbound reachability: slack, teams, event_mesh, webhook (+ early-access mcp; + early-access agent_link for agents built outside Agent Mesh; + entrypoint auth). Web chat UI is built-in, never created | installed |
 | `sam-deploy` | Helm (kind/minikube/Colima local, EKS/GKE/AKS cloud) | installed |
-| `sam-operate` | runtime lifecycle (deploy/redeploy/undeploy/remove agents & workflows) + operator config: SSO/OIDC, RBAC, secrets, upgrades | installed |
+| `sam-operate` | runtime lifecycle (deploy/redeploy/undeploy/remove agents & workflows) + operator config: SSO/OIDC, RBAC, model pricing and budgets, secrets, upgrades | installed |
 | `sam-troubleshoot` | diagnosis & symptom triage: won't start/respond, entrypoint 500s, deploy timeouts, tool failures, task event logs (STIM) | installed |
 | `sam-declarative-config` | config authoring/lifecycle: schema, plan (drift detection), apply, pull, migrate | installed |
 | `sam-docs` | the official Agent Mesh documentation as searchable markdown under its `references/documentation/` — architecture, configuration, runtime concepts (Artifacts, Sessions), deployment, reference. Grep it for the actual docs behind a routed concept; not a routing target on its own | installed |

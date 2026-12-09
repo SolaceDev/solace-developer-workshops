@@ -244,7 +244,7 @@ Peer delegation is automatic when the agent has peer routing enabled — the age
 
 ## Workflow Node Types
 
-Workflows are built from six node types:
+Workflows are built from seven node types:
 
 ### Agent Node
 
@@ -274,6 +274,10 @@ Invokes another workflow as a node. Enables composition of workflows — complex
 ### Tool Node
 
 Calls a single tool directly, with no LLM in the loop. Use it for deterministic steps — a lookup, a conversion, a fixed API call — where an agent would only add cost and the risk of transcription errors. Tool nodes never retry.
+
+### Decision Node (Early Access)
+
+Asks a decision model typed questions about its input in one call. A question can be yes or no, a choice among options, or a score on a scale. The node can route on the answer. Each option of a choice question maps to a branch, an answer below a confidence threshold escalates to another node (usually an agent), and a default covers options with no route. Use it for a narrow classification step, such as which team owns a ticket or how urgent it is, in place of a classify agent followed by a switch. Keep open-ended reasoning, tool use and anything that needs the conversation in agent nodes. It needs a decision model (TypeSafe, OpenAI or Google's Gemini) registered in the deployment, and it sends the node's input to that provider.
 
 ### Workflow Execution Features
 

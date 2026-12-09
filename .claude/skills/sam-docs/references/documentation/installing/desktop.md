@@ -3,11 +3,13 @@ published: true
 title: Installing the Desktop Bundle
 description: Download and install the Agent Mesh desktop bundle for a five-minute laptop evaluation.
 sidebar_position: 320
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Installing the Desktop Bundle
 
-The desktop bundle runs Agent Mesh as a single application on your laptop. It packages the runtime, an in-memory event broker, and the Agent Mesh UI into one process, so there is no separate event broker to provision and no configuration required beyond connecting a large language model (LLM) provider. For what the in-memory event broker does and does not provide versus a production Solace event broker, see [The Event Broker in Production and on the Desktop](../concepts/event-driven-mesh.md#the-event-broker-in-production-and-on-the-desktop). To connect the desktop bundle to a separate Solace event broker instead of the in-memory one, see [Advanced Configuration with Environment Variables](#advanced-configuration-with-environment-variables).
+The desktop bundle runs Solace Agent Mesh as a single application on your laptop. It packages the runtime, an in-memory event broker, and the Agent Mesh UI into one process, so there is no separate event broker to provision and no configuration required beyond connecting a large language model (LLM) provider. For what the in-memory event broker does and does not provide versus a production Solace event broker, see [The Event Broker in Production and on the Desktop](../concepts/event-driven-mesh.md#the-event-broker-in-production-and-on-the-desktop). To connect the desktop bundle to a separate Solace event broker instead of the in-memory one, see [Advanced Configuration with Environment Variables](#advanced-configuration-with-environment-variables).
 
 For the prerequisites that apply before any installation, see [Before You Begin](./before-you-begin.md). When you are ready to carry production traffic, you move to a supported deployment using the same declarative configuration you build here. See [Moving to Production](#moving-to-production).
 
@@ -28,7 +30,7 @@ No fixed CPU, memory, or disk minimum applies beyond a supported operating syste
 You require access to an LLM provider before you install the desktop bundle. Have the following ready before you launch the application; you enter these values in the model configuration UI the first time you open it:
 
 - An API key for a supported LLM provider. Keep it where you can copy it during first-run setup.
-- The endpoint URL (the API base URL), if you use an OpenAI-compatible endpoint (the Custom provider), Azure OpenAI, or Ollama. Other providers do not require one.
+- The endpoint URL (the API base URL), if you use an OpenAI-compatible endpoint (the Custom provider), Microsoft Foundry (formerly Azure OpenAI), or Ollama. Other providers do not require one.
 
 For the full list of supported providers, the fields each one requires, and how to confirm your key is live before you install, see [LLM Provider](./before-you-begin.md#llm-provider) in Before You Begin.
 
@@ -42,7 +44,7 @@ You can download the installer for your computer using these steps:
 
 To verify a download against the release checksums, and for the rest of the delivery package, see [Obtain the Delivery Package](./before-you-begin.md#obtain-the-delivery-package).
 
-The installer lists the application in your platform's launcher as **Solace Agent Mesh** (the Applications folder on macOS, the Start menu on Windows, or the applications menu on Linux). Look for that name when you open it.
+The installer lists the application in your platform's launcher using its full product name (the Applications folder on macOS, the Start menu on Windows, or the applications menu on Linux). Look for that name when you open it.
 
 **On macOS:**
 
@@ -57,16 +59,14 @@ Dragging to the system `/Applications` folder can prompt for an administrator pa
 
 **On Windows:**
 
-1. Download the `.exe` installer (`solace-agent-mesh-<version>-desktop-windows-x64.exe`).
-2. Run the installer. It installs Agent Mesh for the current user under `%LOCALAPPDATA%\Programs\Solace Agent Mesh` without requiring administrator privileges, then adds it to your Start menu. The installation is per-account, so each user on a shared machine installs Agent Mesh separately.
+1. Download the `.zip` archive (`solace-agent-mesh-<version>-desktop-windows-x64.zip`).
+2. Extract the archive. In File Explorer, right-click the `.zip` file and select **Extract All**. The extracted folder contains the installer, `solace-agent-mesh-<version>-desktop-windows-x64.exe`.
+3. Run the installer. It installs Agent Mesh for the current user under `%LOCALAPPDATA%\Programs\Solace Agent Mesh` without requiring administrator privileges, then adds it to your Start menu. The installation is per-account, so each user on a shared machine installs Agent Mesh separately.
 
-3. Open Agent Mesh from the Start menu. The application opens; if no model is configured yet, it prompts you to set one up.
+4. Open Agent Mesh from the Start menu. The application opens; if no model is configured yet, it prompts you to set one up.
 
 :::note
-The installer is code-signed, but because each release is newly published, Microsoft Defender SmartScreen may flag it until it accumulates download reputation. These warnings are expected, and you can continue past them:
-
-- Your browser may warn that the file is uncommon or could be unsafe when you download it. Select the option to keep the file: in Microsoft Edge, open the "More actions" (...) menu on the download and select "Keep"; in Chrome, select "Keep" on the warning.
-- Windows may show a "Windows protected your PC" dialog when you run the installer or first open the application. Select "More info", then "Run anyway".
+The installer is code-signed, but each release is newly published. Until the release accumulates download reputation with Microsoft Defender SmartScreen, Windows may show a "Windows protected your PC" dialog when you run the installer or first open the application. This warning is expected. Click "More info", then click "Run anyway".
 :::
 
 **On Linux (Experimental):**
@@ -154,6 +154,20 @@ SOLACE_BROKER_PASSWORD=your-password
 ```
 
 You must set `SOLACE_DEV_MODE=false`: the desktop bundle uses its in-memory event broker by default, so setting `SOLACE_BROKER_URL` alone is not enough. To return to the in-memory event broker, remove these variables (or set `SOLACE_DEV_MODE=true`) and restart. Because a `.env` file can hold credentials, keep it readable only by your own account.
+
+### Product Analytics
+
+Free downloads of Agent Mesh collect product analytics and send them to an external analytics service, and collection is on by default. A free download is a desktop bundle file whose name contains `-desktop-free-` (for example, `solace-agent-mesh-<version>-desktop-free-macos-apple-silicon.dmg`). For where to get a free download, see [Step 1: Install Agent Mesh](../getting-started/tutorial/install-sam.md). Enterprise downloads (including the desktop bundle files described on this page), the container images, and the Helm chart do not include product analytics.
+
+To turn off collection in a free download, perform these steps:
+
+1. On the navigation bar, select **User Account**.
+2. In the **User Account Settings** dialog, select **Privacy**.
+3. Turn off **Usage analytics**.
+
+Before you sign in, the **User Account Settings** dialog is not available, so run `sam analytics disable` instead. For more information, see [`sam analytics`](../reference/cli.md#sam-analytics).
+
+Turn off collection on any workstation in an air-gapped network that runs Agent Mesh from a free download, so that the desktop bundle stops sending requests to an analytics service that the network blocks.
 
 ## Tool Availability
 
@@ -271,7 +285,7 @@ Deleting the folder permanently removes all of your local data.
 
 The desktop bundle runs everything in one process with the in-memory event broker and does not use production-grade storage, so it is not supported for team or production workloads.
 
-What you build while evaluating carries forward. Agent Mesh uses one declarative configuration model across every environment. The agents, models, entrypoints, and tools you define in the desktop bundle are expressed as the same configuration a production deployment applies, so the definitions you validate here carry forward rather than being rebuilt for production. For how Agent Mesh manages this configuration, see [Managing Configuration as Code (Early Access)](../building/declarative-config/index.md).
+What you build while evaluating carries forward. Agent Mesh uses one declarative configuration model across every environment. The agents, models, entrypoints, and tools you define in the desktop bundle are expressed as the same configuration a production deployment applies, so the definitions you validate here carry forward rather than being rebuilt for production. For how Agent Mesh manages this configuration, see [Managing Configuration as Code](../building/declarative-config/index.md).
 
 Pull that configuration out of the desktop app with the reserved `desktop` target, then apply it to a deployment:
 

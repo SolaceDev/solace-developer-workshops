@@ -1,12 +1,15 @@
 ---
+published: true
 title: OpenAPI Connectors
 description: Configure OpenAPI connectors so agents can call REST APIs described by an OpenAPI 3.0 or 3.1 specification.
 sidebar_position: 1
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # OpenAPI Connectors
 
-OpenAPI connectors let agents interact with REST APIs described by an OpenAPI 3.0 or 3.1 specification, in JSON or YAML. The connector reads your specification to determine the available endpoints, parameter requirements, request and response formats, content types, and security schemes, then converts each operation into a tool that agents invoke through natural language. To change how the connector constructs a request, update the specification file and re-upload it. The form exposes three overrides that adjust runtime behavior without modifying the specification: a base URL, custom headers, and an allow list of operation IDs.
+OpenAPI connectors let agents interact with REST APIs described by an OpenAPI 3.0 or 3.1 specification, in JSON or YAML. The connector reads your specification to determine the available endpoints, parameter requirements, request/response formats, content types, and security schemes, then converts each operation into a tool that agents invoke through natural language. To change how the connector constructs a request, update the specification file and re-upload it. The form exposes three overrides that adjust runtime behavior without modifying the specification: a base URL, custom headers, and an allow list of operation IDs.
 
 ## Prerequisites
 
@@ -14,7 +17,7 @@ Before you create an OpenAPI connector, ensure you have the following:
 
 - An OpenAPI 3.0 or 3.1 specification file in JSON or YAML that describes the REST API. The connector does not support OpenAPI 2.0 (Swagger); convert an older specification with the [Swagger Converter](https://converter.swagger.io/) or a similar tool
 - API credentials if the API requires authentication—an API key, a username and password, a bearer token, or OAuth2/OIDC client credentials with the authorization and token endpoint URLs. Public APIs need none
-- Network connectivity from Agent Mesh to the API endpoints, with firewalls and security groups permitting outbound HTTPS traffic
+- Network connectivity from Solace Agent Mesh to the API endpoints, with firewalls and security groups permitting outbound HTTPS traffic
 
 ## Creating an OpenAPI Connector
 
@@ -80,9 +83,42 @@ The connector uses the authorization code grant. When an agent first invokes a t
 | Token Endpoint              | Yes      | The URL where the connector obtains access tokens                                                                                                            |
 | Refresh URL                 | No       | The URL the connector uses to refresh expired access tokens. Defaults to the token endpoint when empty                                                       |
 | Client ID                   | Yes      | Your OAuth2 client identifier                                                                                                                                |
-| Client Secret               | No       | Your OAuth2 client secret. Leave empty for PKCE-only flows                                                                                                   |
+| Client Secret               | No       | Your OAuth2 client secret. Leave empty for flows that use only Proof Key for Code Exchange (PKCE)                                                            |
 | Scopes                      | No       | Space-separated list of OAuth2 scopes to request (for example, `read write`)                                                                                 |
-| Token Endpoint Auth Method  | Yes      | How the connector authenticates at the token endpoint: `Client Secret Basic` (default), `Client Secret Post`, or `None` (for PKCE-only flows)                |
+| Token Endpoint Auth Method  | Yes      | How the connector authenticates at the token endpoint: `Client Secret Basic` (default), `Client Secret Post`, or `None (PKCE only)`                           |
+| PKCE                        | No       | Whether each sign-in sends a PKCE challenge: `Enabled (S256)` (default) or `Disabled`                                                                        |
+
+When PKCE is `Enabled (S256)`, the connector sends a PKCE challenge with each sign-in, and sends the matching verifier with the token request. The challenge uses the `S256` method. Be aware of the following details:
+
+- A new connector starts with PKCE enabled.
+- Set PKCE to `Disabled` only when sign-in fails with PKCE enabled, as it can with Atlassian Cloud confidential clients. PKCE protects the authorization code from interception, so disabling it removes that protection.
+- When Token Endpoint Auth Method is `None (PKCE only)`, the connector always sends PKCE, because a client without a secret needs PKCE to protect the authorization code.
+- If you set PKCE to `Disabled` and Token Endpoint Auth Method to `None (PKCE only)`, Agent Mesh does not save the connector and shows a validation error.
+
+In declarative config, this setting is the `auth_oauth_pkce` field. For more information about the field, see [Authentication Fields](./cli.md#authentication-fields).
+
+Each OAuth2/OIDC connector stores its own tokens for each user, so an agent can use connectors for several systems at once. Agent Mesh shows the connector's name in the sign-in prompt, so give the connector a name your users recognize.
+
+## Upgrading OAuth2/OIDC Connectors
+
+When you upgrade from an Agent Mesh version earlier than 2.611.0, OpenAPI connectors that use OAuth2/OIDC authentication change in the following ways:
+
+- Agent Mesh sets PKCE to `Disabled` on every connector that existed before the upgrade, so these connectors keep signing in without PKCE, as before.
+  - A connector with Token Endpoint Auth Method `None (PKCE only)` is the exception. It always sends PKCE, so it starts sending PKCE when you redeploy the agents and workflows that use it.
+  - To turn PKCE on for another connector, edit the connector and set PKCE to `Enabled (S256)`. Agent Mesh then redeploys the agents and workflows that use the connector, if they are deployed.
+- Each connector stores its own tokens:
+  - Before the upgrade, all OAuth2/OIDC OpenAPI connectors on an agent shared one set of stored tokens for each user.
+  - Agent Mesh now keeps a separate set of tokens for each connector.
+  - Agent Mesh does not reuse the shared set, because the shared set does not record which system issued the tokens.
+
+To finish the upgrade, perform these steps:
+
+1. Redeploy every agent and workflow that uses an OAuth2/OIDC OpenAPI connector. Until you redeploy an agent or workflow, it keeps using the shared tokens. After the upgrade, the page of each deployed agent that uses one of these connectors shows the message "There are undeployed changes for this agent. Please review and deploy these updates." Agent Mesh shows no such message for workflows. Use one of the following methods:
+   - To redeploy agents and workflows in one action, edit the connector and save it. Agent Mesh then redeploys every deployed agent and workflow that uses the connector.
+   - To redeploy an agent in the Agent Mesh UI, select **Deploy Updates** from the actions menu of the agent.
+   - To redeploy agents from the CLI, run `sam config apply`. For more information, see [Upgrading Existing Connectors](./cli.md#upgrading-existing-connectors).
+   - To redeploy a workflow through the Platform service REST API, send a `POST` request to `/api/v2/platform/workflowDeployments` with `action` set to `update` and `workflowId` set to the ID of the workflow. For more information, see [What the Platform Service Manages](../../../concepts/platform-service.md#what-the-platform-service-manages).
+2. Tell your users to expect one more sign-in prompt for each OAuth2/OIDC connector on each agent or workflow that uses it. After you redeploy the agent or workflow, Agent Mesh asks each user to sign in the next time the agent calls a tool from that connector.
 
 ## After You Create the Connector
 
@@ -118,6 +154,10 @@ Check the following:
 - Credentials have sufficient permissions for the operations agents attempt to invoke
 - For OAuth2/OIDC, the authorization endpoint, token endpoint, client ID, and client secret (if used) are correct
 - For OAuth2/OIDC, your client credentials permit the requested scopes
+
+### OAuth2/OIDC Sign-In Fails
+
+If the authorization server rejects PKCE, set PKCE to `Disabled`. You cannot disable PKCE on a connector whose Token Endpoint Auth Method is `None (PKCE only)`.
 
 ### Agents Report That Operations Are Not Available
 

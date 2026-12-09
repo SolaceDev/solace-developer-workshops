@@ -1,14 +1,20 @@
 ---
 published: true
-title: Document Database Connectors (Experimental)
+title: Document Database Connectors
 description: Configure Document Database connectors so agents can query MongoDB collections or Amazon DynamoDB tables through natural language.
 sidebar_position: 1
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
-# Document Database Connectors (Experimental)
+# Document Database Connectors
+
+:::note
+The MongoDB connector is in the Beta stage. Its configuration schemas and behavior are subject to change.
+:::
 
 :::warning
-This feature is in the Experimental stage and under active development. Configuration schemas and behavior are subject to change. We recommend that you do not use this feature in production environments.
+The DynamoDB connector is in the Experimental stage and under active development. Its configuration schemas and behavior are subject to change. We recommend that you do not use the DynamoDB connector in production environments.
 :::
 
 Document Database connectors give agents read and write access to MongoDB collections and Amazon DynamoDB tables. Each connector targets a single collection or table. The agent receives the database schema automatically at startup through schema introspection, so it can construct accurate queries without you providing schema details manually.
@@ -25,7 +31,7 @@ If you need to query multiple collections or tables, create a separate connector
 
 Before creating a Document Database connector, confirm the following:
 
-- You have a running Agent Mesh deployment. For setup instructions, see [Install and Deploy](../../../installing/index.md).
+- You have a running Solace Agent Mesh deployment. For setup instructions, see [Install and Deploy](../../../installing/index.md).
 - You have network access from the Agent Mesh deployment to your MongoDB cluster or DynamoDB table.
 - For MongoDB: you have a hostname, optional port, optional credentials, a database name, and a collection name.
 - For DynamoDB: you have the AWS region, table name, and either an AWS Access Key pair or an IAM role ARN with permissions to query the table.
@@ -180,7 +186,7 @@ For detailed troubleshooting, see the [Troubleshooting](#troubleshooting) sectio
 
 ## Define Document Database Connectors as Code Instead
 
-The Agent Mesh UI is one way to create a connector; the `sam` CLI is the other. With declarative config you describe connectors as YAML and reconcile them into Agent Mesh with `sam config apply`, the version-controllable path that suits GitOps and automation. To create the same connector from the command line, see [Document Database Connectors via the CLI (Experimental)](./cli.md).
+The Agent Mesh UI is one way to create a connector; the `sam` CLI is the other. With declarative config you describe connectors as YAML and reconcile them into Agent Mesh with `sam config apply`, the version-controllable path that suits GitOps and automation. To create the same connector from the command line, see [Document Database Connectors via the CLI](./cli.md).
 
 ## Next Steps
 

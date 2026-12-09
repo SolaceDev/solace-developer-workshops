@@ -66,8 +66,9 @@ Grants a set of roles to every identity whose OIDC token carries a matching clai
 
 ```yaml
 kind: rbacClaimMapping
-# optional: name: example_rbacClaimMapping
+name: example_rbacClaimMapping
 spec:
+  # optional: name: ""
   oidcProvider: ""
   claimValue: ""
   roleNames: []

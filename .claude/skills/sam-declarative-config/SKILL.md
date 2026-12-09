@@ -2,7 +2,7 @@
 name: sam-declarative-config
 description: Author Agent Mesh declarative-config repos (manifests, per-kind YAML, skills) and drive sam config plan/apply/pull/migrate. Generated from the CLI's own schemas at the bundled CLI version; re-run `sam ai-assistance skill install --force` after a CLI upgrade.
 metadata:
-  version: main-v2.381.3
+  version: 2.660.0
 ---
 
 # Agent Mesh Declarative Config
@@ -27,7 +27,7 @@ plan/apply/pull commands work against any running platform:
   the entrypoint proxy (`http://127.0.0.1:8800` by default; if that port is taken
   it falls back to a free one, so use the instance's actual loopback origin).
   The reserved **`--target desktop`** resolves to a running desktop app's live
-  origin for you (also as `target.name: desktop` in a manifest), no
+  origin for you (or `target.name: desktop`, on any `-m` command), no
   `sam auth login` needed. This is the desktop→cluster promotion path: `pull`
   from the desktop instance, `apply` to the cluster — or `apply` straight back
   to iterate.
@@ -52,7 +52,7 @@ your `sam ai-assistance skill install` command with `--force` to refresh).
 
 ## How to use this skill
 
-This skill is split into an orientation file (this SKILL.md) plus a `references/` directory of per-topic detail. SKILL.md is the table of contents — pull in the relevant `references/<topic>.md` when the work calls for it:
+This skill is split into an orientation file (this SKILL.md) plus a `references/` directory of per-topic detail. Pull in the relevant `references/<topic>.md` when the work calls for it:
 
 - **Authoring a manifest** — read `references/manifest.md`.
 - **Authoring a resource YAML** — read `references/<kind>.md` for the kind you're touching.
@@ -62,9 +62,9 @@ This skill is split into an orientation file (this SKILL.md) plus a `references/
 - **Authoring an evaluation corpus** — `references/dataset.md` for examples, `references/evaluator.md` for scorers, `references/experiment.md` to bind a dataset + evaluators to an agent. Trigger experiments from the CLI via `sam eval run <experiment-name>`.
 - **Authoring a skill** — `references/skill.md` (bundle layout, frontmatter); `references/skill-asset-templates.md` (`.samt` report templates).
 - **Working with toolsets** — `references/toolset.md` is the entry point. It covers the on-disk layout (`toolsets/<name>.yaml` + `toolsets/<name>/{src,<name>.zip}`), the two lifecycle workflows (**author** with sources under `src/`, **mirror** with the pre-built zip from `sam config pull`), the full CLI surface, the toolset-level `spec.config` (secrets + shared defaults), the per-agent `toolsetConfigs[*].configValues` overlay (per-agent overrides, nested by tool name for every toolset kind; only the toolset-level `spec.config` may be written flat), and workflow `toolsets:` binding. Drill into `references/tool-build.md` for the build pipeline — resolution order, the `build.sh`/`build.bat` contract, the `.sam-cache/build/` cache, and `--no-build` semantics.
-- **CLI authentication** — `references/cli-auth.md`. Covers `sam auth login/logout/status/list`, the `auth: { type: oauth }` target shape, and the `$XDG_CONFIG_HOME/sam/auth/<target>.json` cache layout. Also documents `sam api` — the generic authenticated HTTP client for poking at the entrypoint when authoring or debugging configs (read live resources, walk `PaginatedResponse` lists, reproduce the Agent Mesh UI's calls).
-- **Inspecting platform state after apply** — `references/inspecting-state.md`. The status-field glossary (`deploymentStatus` / `syncStatus` / `discoveryStatus` / `runtimeStatus`), how to resolve a name → id with `sam api --jq` (paths take UUIDs, not names), and the `/api/v1/platform/agents` vs `/api/v1/agentCards` distinction.
-- **Authoring RBAC** — `references/rbacRole.md` for roles and their inline `spec.users` grants, `references/rbacClaimMapping.md` to drive access from an OIDC claim, `references/rbacGrant.md` to grant a managed/in-DB role, `references/systemUser.md` for non-human principals. The default-role set lives in the manifest's `platform` block (`references/manifest.md`). Read `references/rbac-scopes.md` before writing any scope string — it carries the grammar, the assignable-scope catalog, and how to verify a role landed.
+- **CLI authentication** — `references/cli-auth.md`. Covers `sam auth login/logout/status/list`, the `auth: { type: oauth }` target shape, and the `$XDG_CONFIG_HOME/sam/auth/<target>.json` cache layout. Also documents `sam api` — the generic authenticated HTTP client to poke the entrypoint when authoring or debugging configs (read live resources, walk `PaginatedResponse` lists, reproduce the Agent Mesh UI's calls). CI: `references/ci-pipeline.md`.
+- **Inspecting platform state after apply** — `references/inspecting-state.md`. The status-field glossary (`deploymentStatus` / `syncStatus` / `discoveryStatus` / `runtimeStatus`), how to resolve a name → id with `sam api --jq` (paths take UUIDs, not names), and the `/api/v2/platform/agents` vs `/api/v1/agentCards` distinction.
+- **Authoring RBAC** — `references/rbacRole.md` for roles and their inline `spec.users` grants, `references/rbacClaimMapping.md` to drive access from an OIDC claim, `references/rbacGrant.md` to grant a managed/in-DB role, `references/serviceAccount.md` for service accounts. The default-role set is in the manifest's `platform` block (`references/manifest.md`). Read `references/rbac-scopes.md` before writing any scope string: the grammar, the assignable-scope catalog, and how to verify a role landed.
 - **Repo layout / common patterns / common mistakes** — `references/layout.md`, `references/common-patterns.md`, `references/common-mistakes.md`.
 
 ## Design guidance
@@ -86,6 +86,7 @@ Before authoring a config, read the relevant design reference. These cover *what
 | `model` | `models/` | `references/model.md` |
 | `agent` | `agents/` | `references/agent.md` |
 | `entrypoint` | `entrypoints/` | `references/entrypoint.md` |
+| `linkAgent` | `linkAgents/` | `references/linkAgent.md` |
 | `workflow` | `workflows/` | `references/workflow.md` |
 | `toolset` | `toolsets/` | `references/toolset.md` |
 | `connector` | `connectors/` | `references/connector.md` |
@@ -96,7 +97,8 @@ Before authoring a config, read the relevant design reference. These cover *what
 | `rbacRole` | `rbac/roles/` | `references/rbacRole.md` |
 | `rbacClaimMapping` | `rbac/claim-mappings/` | `references/rbacClaimMapping.md` |
 | `rbacGrant` | `rbac/grants/` | `references/rbacGrant.md` |
-| `systemUser` | `rbac/system-users/` | `references/systemUser.md` |
+| `serviceAccount` | `rbac/service-accounts/` | `references/serviceAccount.md` |
+| `budget` | `budgets/` | `references/budget.md` |
 
 ## Pre-flight rules
 

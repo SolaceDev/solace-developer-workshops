@@ -1,12 +1,15 @@
 ---
+published: true
 title: Slack Entrypoints
 description: Connect Agent Mesh to a Slack workspace over Socket Mode so users can drive agents from channels, threads, and direct messages.
 sidebar_position: 1
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Slack Entrypoints
 
-A Slack entrypoint connects Agent Mesh to one Slack app in one workspace. Users post in channels, threads, and direct messages to drive agents, and the entrypoint streams the agent's response back to the same conversation. The entrypoint uses Slack Socket Mode, which opens an outbound WebSocket to Slack and removes the need to expose the entrypoint on a public URL.
+A Slack entrypoint connects Solace Agent Mesh to one Slack app in one workspace. Users post in channels, threads, and direct messages to drive agents, and the entrypoint streams the agent's response back to the same conversation. The entrypoint uses Slack Socket Mode, which opens an outbound WebSocket to Slack and removes the need to expose the entrypoint on a public URL.
 
 This page covers creating and managing Slack entrypoints from the **Entrypoints** page in the Agent Mesh UI. For the shared model that every entrypoint type follows (deployment lifecycle, status fields, credentials, and RBAC), see [Configuring Entrypoints](../index.md). To define the same entrypoint as version-controllable YAML instead, see [Slack Entrypoints with the CLI](./cli.md).
 
@@ -33,14 +36,14 @@ On the Slack app's **OAuth & Permissions** page, grant the Bot Token the followi
 |---|---|
 | `app_mentions:read` | Receive `@bot` mention events |
 | `channels:history` | Read messages in public channels the bot has joined |
-| `chat:write` | Post agent replies and status updates |
+| `chat:write` | Post agent replies, status updates, and notifications |
 | `files:read` | Download files users attach to messages |
-| `files:write` | Upload agent-produced artifacts back to the thread |
+| `files:write` | Upload agent-produced artifacts back to the thread, and attach a scheduled task's files to its notification |
 | `im:history` | Read direct messages sent to the bot |
-| `im:write` | Send direct-message replies |
+| `im:write` | Send direct-message replies, and open the direct message that notifications are sent to |
 | `reactions:write` | Add and remove reaction emojis on agent responses |
 | `users:read` | Read the workspace user directory |
-| `users:read.email` | Resolve a user's email for identity attribution |
+| `users:read.email` | Resolve a user's email for identity attribution, and find a user's Slack account when they enable notifications |
 | `users.profile:read` | Read user profile fields |
 
 ### Event Subscriptions
@@ -117,6 +120,14 @@ sequenceDiagram
     Slack->>User: Display reply in thread
 ```
 
+## Identity in Channels
+
+In a **1:1 direct message**, a Slack request runs as the real user, and that user's own RBAC scopes apply. In a **shared channel** (a public or private channel, or a group message), it runs instead as the entrypoint's service account — a confused-deputy protection, so a task in a shared space cannot act with the asker's personal credentials or reach their private data.
+
+Set `run_as` to the service account that shared-channel messages run as — `default` for the built-in default, or a custom scoped one. With no `run_as` configured, shared-channel messages still run as the built-in default service account, which can invoke any agent or workflow that does not declare `required_scopes` — leaving `run_as` empty widens what a shared channel can reach rather than restricting it. Set `use_user_identity_in_channels: true` to opt out and run shared-channel messages as the real user as well.
+
+Addressing a specific agent by name (an `@mention` of a discovered agent) routes directly to that agent, bounded by the service account's scopes — so if you need to limit which agents a shared channel can reach, point `run_as` at a scoped custom service account rather than the permissive `default`. See [Machine Entrypoints and Service Accounts](../../../administering/enabling-rbac.md#machine-entrypoints-and-service-accounts).
+
 ## Managing Slack Entrypoints
 
 Select an entrypoint's row to open its detail panel, which shows the entrypoint's status, its credentials in redacted form, and audit information. The **More** menu holds the lifecycle actions, which differ by the entrypoint's state.
@@ -175,7 +186,7 @@ To resolve, verify that:
 
 - The bot is invited to the channel with `/invite @bot`.
 - The Slack app's Event Subscriptions page lists the events from Prerequisites.
-- The **Default Agent** is deployed on the Agent Management page.
+- The **Default Agent** is deployed on the **Agents** page (**Builder** > **Agents**).
 - The entrypoint logs do not contain `no target agent found` or scope-related errors.
 
 ### Entrypoint Logs Show Authentication Errors

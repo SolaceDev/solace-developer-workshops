@@ -2,7 +2,7 @@
 name: sam-tools-and-skills
 description: Use when extending a Solace Agent Mesh agent with custom code or curated tool packages — writing a custom tool in Go (samtoolsdk) or Python (sam-tool-sdk), scaffolding with the `sam toolset` / `sam skill` CLI, packaging tools as a toolset, creating an agent skill bundle (SKILL.md + bundled tools), exposing a REST API to one agent via an inline OpenAPI tool, attaching toolsets/skills to agents, or setting per-agent tool config. Not for no-code data/service access where a connector type fits (sam-connectors), inbound integrations where users or events reach agents (sam-entrypoints), or the agent's own instructions and behavior (sam-author-agent).
 metadata:
-  version: main-v2.381.3
+  version: 2.660.0
 ---
 
 # sam-tools-and-skills

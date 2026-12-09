@@ -1,7 +1,10 @@
 ---
+published: true
 title: Graph Database Connectors (Experimental)
 description: Configure Graph Database connectors so agents can query Neo4j or Amazon Neptune graph databases using Cypher through natural language.
 sidebar_position: 1
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Graph Database Connectors (Experimental)
@@ -22,7 +25,7 @@ Use a Neptune connector when your agents need to query an Amazon-managed Neptune
 
 Before creating a Graph Database connector, confirm the following:
 
-- You have a running Agent Mesh deployment. For setup instructions, see [Install and Deploy](../../../installing/index.md).
+- You have a running Solace Agent Mesh deployment. For setup instructions, see [Install and Deploy](../../../installing/index.md).
 - You have network access from the Agent Mesh deployment to your Neo4j instance or Neptune cluster endpoint.
 - For Neo4j: you have a hostname, port, username, password, and optionally a database name.
 - For Neptune: you have the cluster endpoint, AWS region, and either an AWS Access Key pair or an IAM role ARN with permissions to query the cluster.
@@ -188,5 +191,5 @@ The Agent Mesh UI is one way to create a connector; the `sam` CLI is the other. 
 You have a Graph Database connector configured and ready to assign to an agent. From here:
 
 - For an overview of connecting external systems, see [Configuring Connectors](../index.md).
-- To query a document database, see [Document Database Connectors (Experimental)](../document-db/index.md).
+- To query a document database, see [Document Database Connectors](../document-db/index.md).
 - To run full-text search queries, see [Search Connectors (Experimental)](../search/index.md).

@@ -3,13 +3,11 @@ published: true
 title: Targets and Authentication
 description: Point sam config at a Platform service and sign in, from a local unauthenticated instance to an OIDC deployment or a CI pipeline.
 sidebar_position: 3
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Targets and Authentication
-
-:::warning
-This feature is in the Early Access stage and under active development. Configuration schemas and behavior are subject to change. We recommend that you do not use this feature in production environments.
-:::
 
 Every `plan`, `apply`, and `pull` runs against a *target*: the Platform service to reconcile. This page covers choosing a target and authenticating to it. For the manifest that can carry a default target, see [The Manifest](./the-manifest.md).
 
@@ -19,15 +17,35 @@ You can set the target three ways, in order of precedence:
 
 1. `--url` on the command line, the explicit platform URL.
 2. `--target`, a named entry you signed in to with `sam auth login`, or the reserved name `desktop` (covered below).
-3. The manifest's `target.url`, or `target.name: desktop`.
+3. The manifest's `target.url`. If the manifest has no `target.url`, the CLI uses its `target.name` instead: either `desktop` or the name of a target you signed in to with `sam auth login`.
 
-Both `--url` and `--target` override the manifest's `target.url`, so one manifest can reconcile a local instance during development and a cluster in CI without editing the file:
+Both `--url` and `--target` override the address from the manifest's `target` block, so one manifest can reconcile a local instance during development and a cluster in CI without editing the file. They change only the address. Credentials still follow the manifest's `auth` block, subject to the `SAM_PLATFORM_TOKEN` override. For more information, see [CI and the SAM_PLATFORM_TOKEN Override](#ci-and-the-sam_platform_token-override).
 
 ```bash
 sam config apply -m manifest.yaml                              # uses the manifest's target.url
-sam config apply -m manifest.yaml --url https://staging.example.com   # overrides it
-sam config apply -m manifest.yaml --target prod                # uses the cached prod login
+sam config apply -m manifest.yaml --url https://staging.example.com   # overrides the address
+sam config apply -m manifest.yaml --target prod                # uses the prod login's URL; auth still comes from the manifest
 ```
+
+### Using the Same Manifest with Other Commands
+
+The `sam eval`, `sam api-key`, `sam task send`, and `sam api` commands also accept `--manifest` (`-m`). They read the same target address and `auth` block that `sam config` reads, so you can use one manifest with all of them:
+
+```bash
+sam config apply -m manifest.yaml
+sam eval run my-experiment -m manifest.yaml
+sam task send "Summarize today's tickets" -m manifest.yaml -a orchestrator
+```
+
+These commands differ from `sam config` in the following ways:
+
+- The `SAM_AUTH_TOKEN` environment variable also overrides the manifest's `auth` block.
+- For a manifest with no `auth` block, these commands use a login cached by `sam auth login` if one is available. They first try the login that `target.name` names, but only if you created that login for the same address as the target. Then they try a login cached under the target URL's hostname, such as one created with `sam auth login platform.example.com`. If neither login applies, the command connects without credentials.
+- These commands never send a named login's token to an address other than the one you signed in to. If the manifest declares `auth: {type: oauth}` and the resolved address differs from the login's address, the command stops with an error. To fix the error, correct `target.url` or `--url`, or sign in again for the new address with `sam auth login --target <name> --url <url>`.
+
+Passing `--url` or `--target` with `--manifest` changes only the address, so the credentials from a `bearer_token` block go to the address you pass. Make sure that `--url` or `--target` names the address you intend, especially when a script or environment variable supplies the value.
+
+If the manifest's `auth` block can't produce a token, the command stops with an error rather than falling back to another credential, such as a cached login. For example, the command stops when the environment variable that a `bearer_token` block names is unset, or when you haven't yet run `sam auth login` for an `oauth` target. Set the variable or run `sam auth login`, then retry.
 
 ## A Local Instance Needs No Login
 
@@ -47,14 +65,13 @@ The name `desktop` isn't a URL you have to look up: it resolves to whichever add
 
 ### Promoting From the Desktop App to a Deployment
 
-Configuration built and tested against the desktop app carries forward as-is: `pull` it out of the desktop instance, then `apply` the same files to a real deployment.
+To move configuration that you built on the desktop app to a deployment, export it from the desktop instance:
 
 ```bash
 sam config pull -o ./pulled --target desktop --manifest-name manifest.yaml
-sam config apply -m ./pulled/manifests/manifest.yaml --target prod
 ```
 
-The only thing that changes between the two commands is the target. Swap `desktop` for a deployment's `target.name` (or `--url` / `--target`) and the same agents, models, and entrypoints reconcile against it.
+Copy the exported resource files into your repository, commit them, and apply them from a pipeline. For more information, see [Promoting Changes Between Environments](./promoting-changes-between-environments.md).
 
 ## Signing in to a Deployment
 
@@ -78,9 +95,9 @@ The login opens a browser, completes the sign-in flow, and caches the token unde
 A few companion commands manage cached logins:
 
 ```bash
-sam auth status prod    # show the cached token status and expiry for a target
-sam auth list           # list every target you have a cached login for
-sam auth logout prod    # revoke and delete the cached credentials for a target
+sam auth status -m manifest.yaml    # show the cached token status and expiry for the manifest's target
+sam auth list                       # list every target you have a cached login for
+sam auth logout -m manifest.yaml    # revoke and delete the cached credentials for that target
 ```
 
 :::note

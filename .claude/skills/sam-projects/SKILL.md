@@ -2,7 +2,7 @@
 name: sam-projects
 description: Use when a user wants an assistant to answer from their OWN uploaded documents with no code — "upload my PDFs/policies so the assistant can answer from them", creating or setting up a Project, uploading files to a project, "why isn't my project using my documents / the assistant ignores my files", the project Instructions field or default-agent settings, or choosing between a Project and a knowledge_base connector. Covers the WebUI Projects feature (the document workspace), NOT the `sam config` declarative-config directory (also historically called a "project").
 metadata:
-  version: main-v2.381.3
+  version: 2.660.0
 ---
 
 # sam-projects

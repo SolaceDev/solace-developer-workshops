@@ -3,11 +3,13 @@ published: true
 title: Getting Started with Agent Mesh
 description: What Agent Mesh is, how to choose your path, what you can build, and two on-ramps to get running quickly.
 sidebar_position: 0
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # Getting Started with Agent Mesh
 
-Agent Mesh is an agent development and runtime platform. It helps you build, test, deploy, monitor, and improve your agents and agent workflows. It hosts the agents you build, runs the tools they call, and coordinates everything over an event broker—with sessions, artifacts, authentication, and observability built in. To learn more, see [What Is Agent Mesh?](./what-is-sam.md)
+Solace Agent Mesh is an agent development and runtime platform. It helps you build, test, deploy, monitor, and improve your agents and agent workflows. It hosts the agents you build, runs the tools they call, and coordinates everything over an event broker—with sessions, artifacts, authentication, and observability built in. To learn more, see [What Is Agent Mesh?](./what-is-sam.md)
 
 ## Get Started
 

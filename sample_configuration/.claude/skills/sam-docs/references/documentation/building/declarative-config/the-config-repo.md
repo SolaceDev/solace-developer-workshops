@@ -1,16 +1,15 @@
 ---
+published: true
 title: The Configuration Repo
 description: The directory layout of a declarative-config repo, the shape of a resource file, how resources reference each other, and how to discover the fields a kind accepts.
 sidebar_position: 1
+type: reference
+tags: [product:agent-mesh]
 ---
 
 # The Configuration Repo
 
-:::warning
-This feature is in the Early Access stage and under active development. Configuration schemas and behavior are subject to change. We recommend that you do not use this feature in production environments.
-:::
-
-This page covers the layout of a declarative-config repo and the shape of the files inside it. For the workflow that reconciles a repo against a Platform service, start at [Managing Configuration as Code (Early Access)](./index.md).
+This page covers the layout of a declarative-config repo and the shape of the files inside it. For the workflow that reconciles a repo against a Platform service, start at [Managing Configuration as Code](./index.md).
 
 A declarative-config repo is an ordinary directory you keep under version control. It holds a top-level manifest, described in [The Manifest](./the-manifest.md), and one file per resource, grouped into directories named for each resource kind.
 
@@ -34,7 +33,7 @@ my-mesh/
 ├─ toolsets/
 │  └─ weather.yaml
 └─ skills/
-   └─ manim/
+   └─ contracts/
       └─ SKILL.md
 ```
 
@@ -73,7 +72,7 @@ Because the match is by name, `plan` and `apply` are safe to run repeatedly. App
 
 ## How Resources Reference Each Other
 
-Resources refer to each other by `name`, never by a platform-assigned identifier. An agent names the model alias and toolsets it uses; an experiment names its dataset and evaluators. Because references are by name, you can create a resource and the resource that references it in the same apply:
+Resources refer to each other by `name`, never by a platform-assigned identifier. An agent names the model alias and toolsets it uses; an experiment names its data set, evaluators, and models. Because references are by name, you can create a resource and the resource that references it in the same apply:
 
 ```yaml
 # agents/release-notes-assistant.yaml
@@ -87,7 +86,7 @@ spec:
     - builtin_time_tools
 ```
 
-A reference to a resource that is neither in the repo nor already on the Platform service is a plan-time error, so a typo in a model alias or toolset name is reported before anything is applied.
+The plan reports a reference to a toolset, skill, or connector that the manifest does not declare and that is not built in or already on the Platform service, so you see a typo in its name before anything changes. The plan does not check a model alias. The Platform service rejects an agent with an unknown model alias when you apply it.
 
 ## Discover the Fields for a Kind
 
@@ -113,7 +112,7 @@ sam config schema example connector --type sql --subtype postgres
 Add `--format json` to `show` or `list` when you want to process the schema with another tool.
 
 :::tip
-For AI-assisted authoring, run `sam ai-assistance skill install` at your repo root. Your AI coding assistant then knows the declarative-config kinds and their fields, generated from the same schema, and can draft or review resource files for you.
+Install the Solace Agent Mesh authoring skills, and your AI coding assistant can draft or review resource files for you. See [Building with an AI Coding Assistant (Early Access)](../ai-coding-assistant.md).
 :::
 
 ## Related Topics

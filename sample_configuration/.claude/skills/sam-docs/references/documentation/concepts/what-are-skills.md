@@ -1,7 +1,10 @@
 ---
+published: true
 title: What Are Skills?
 description: "An introduction to skills in Agent Mesh: what they are, how they package reusable capabilities, and how agents use them."
 sidebar_position: 560
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # What Are Skills?
@@ -38,7 +41,7 @@ This "load on demand" pattern is the point of skills. The pattern is what lets y
 
 ## Distributing a Skill
 
-Skills are meant to be shared. Because a skill is a self-contained directory, you can package it as a ZIP file and re-use it across teams: upload the ZIP through the Agent Mesh UI or apply it as part of your declarative configuration, then attach it by name to any agent that requires it.
+Skills are meant to be shared. Because a skill is a self-contained directory, you can package it as a ZIP file and re-use it across teams: upload the ZIP through the Solace Agent Mesh UI or apply it as part of your declarative configuration, then attach it by name to any agent that requires it.
 
 Agent Mesh also ships a curated set of built-in skills that appear in the skills catalog automatically, such as `sam-knowledge` and `sam-docs`. You attach a built-in skill by name; no upload is required.
 

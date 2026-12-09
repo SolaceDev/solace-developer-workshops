@@ -3,13 +3,15 @@ published: true
 title: Administering Agent Mesh
 description: Day-two operations for a running Agent Mesh — the production-readiness gate, security and access, observability, backups, upgrades, and scenario-based troubleshooting.
 sidebar_position: 0
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # Administering Agent Mesh
 
-This section is the operator's day-two home — what you do once Agent Mesh is running. First-time setup (install commands, initial configuration, choosing a deploy target) lives in [Install and Deploy](../installing/index.md); the pages here cover operating, securing, observing, and troubleshooting a live deployment.
+This section is the operator's day-two home — what you do once Solace Agent Mesh is running. First-time setup (install commands, initial configuration, choosing a deploy target) lives in [Install and Deploy](../installing/index.md); the pages here cover operating, securing, observing, and troubleshooting a live deployment.
 
-Before you move your Solace Agent Mesh into production, we recommend that you review the sections that follow.
+Before you move your Agent Mesh into production, we recommend that you review the sections that follow.
 
 ## Production Checklist
 
@@ -18,6 +20,7 @@ Before you move your Solace Agent Mesh into production, we recommend that you re
 ## Security and Access
 
 - [Enabling Single Sign-On (SSO)](./enabling-sso.md)—Configure OpenID Connect (OIDC) single sign-on: the provider catalog, callback URIs, and the login flow.
+- [Managing API Keys](./api-keys.md)—Issue, use, rotate, and revoke API keys so that pipelines can run `sam config` and `sam eval run` as a service account without a browser login.
 - [Secure User-Delegated Tool Access](./secure-user-delegated-access.md)—Let each user act on remote systems through their own OAuth credentials.
 - [Managing Secrets](./secrets-management.md)—Where secrets are read from, the substitution syntax that wires them into YAML, and how to rotate each one without downtime.
 - [Configuring TLS](./tls.md)—TLS for the inbound listener, the event broker connection, and outbound OIDC, large language model (LLM), and Model Context Protocol (MCP) traffic.
@@ -26,7 +29,9 @@ Before you move your Solace Agent Mesh into production, we recommend that you re
 ## Observability and Feedback
 
 - [Monitoring Your Agent Mesh](./observability.md)—Operational logs, OpenTelemetry metrics, `traceID` correlation, and health endpoints.
-- [Collecting and Publishing User Feedback](./user-feedback.md)—Collect end-user feedback, publish it to the event mesh, and retrieve it through the API.
+- [Collecting and Publishing User Feedback](./user-feedback.md)—Collect end-user feedback, publish it to the event mesh, and understand how long Agent Mesh keeps it.
+- [Configuring Notifications (Early Access)](./notifications.md)—Turn the notification service on or off, choose its database and retention, and deliver notifications to Slack, Microsoft Teams, Google Chat, webhooks, and connectors.
+- [Managing Model Spend with Budgets](./budgets/index.md)—Set monthly limits on model spend for all of Agent Mesh and for each user, assign users to budgets, and review cost and token usage.
 
 ## Data and Backups
 

@@ -1,7 +1,10 @@
 ---
+published: true
 title: Toolsets
 description: "How toolsets separate custom tool code from agent configuration: the Platform resource, its lifecycle states, and how it relates to the Secure Tool Runtime, skills, and remote tools."
 sidebar_position: 10
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # Toolsets
@@ -30,7 +33,7 @@ These three terms are often conflated, but they are different layers of the same
 | Toolset | A Platform resource: a zip of one or more remote tools that the Platform service uploads and tracks. | Attached to the agent by name. The Platform service expands the toolset into the right tool entries at deploy time. |
 | Skill | A `SKILL.md` bundle of tools and instructions an agent loads on demand at runtime via `load_skill`. | Listed on the agent's `skills:`. Tools appear with `skill__tool` naming. |
 
-A toolset and a skill both bundle remote tools, but they enter the system through different doors. A skill is loaded from the configuration tree by the agent and the Secure Tool Runtime. A toolset is uploaded through the Platform service and managed as a resource you can browse, re-upload, and attach in the Agent Mesh UI. For more information about authoring skills, see [Creating Skills](../building/skills.md).
+A toolset and a skill both bundle remote tools, but they enter the system through different doors. A skill is loaded from the configuration tree by the agent and the Secure Tool Runtime. A toolset is uploaded through the Platform service and managed as a resource you can browse, re-upload, and attach in the Solace Agent Mesh UI. For more information about authoring skills, see [Creating Skills](../building/skills.md).
 
 ## What Is in a Toolset Package
 

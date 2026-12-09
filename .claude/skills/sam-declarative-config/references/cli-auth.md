@@ -30,6 +30,12 @@ resources:
 but using different `name` values produce two independent
 `$XDG_CONFIG_HOME/sam/auth/<name>.json` caches — useful for per-persona logins. When
 `target.name` is absent, the URL host is used as the implicit cache key.
+When `target.url` is absent, `target.name` also supplies the address: the
+running desktop app for `desktop`, otherwise the URL cached by
+`sam auth login <name>`. This holds for every command that accepts
+`-m/--manifest` (`sam config`, `sam eval`, `sam api-key`, `sam task send`,
+`sam api`), and `--url` / `--target` replace only the address, never the
+manifest's `auth` block.
 
 ## First-time login
 
@@ -120,12 +126,15 @@ when the env var is set, neither the cache nor the prompt are consulted.
 
 The CLI proactively refreshes the access token when it has less than five
 minutes of life remaining. The refresh call is `POST /api/v1/auth/refresh`
-with the cached refresh token; on success the rotated tokens are written
-back to the cache atomically.
+with the cached refresh token in the body and the cached access token as
+the bearer; on success the rotated tokens are written back to the cache
+atomically.
 
-If the refresh is rejected (the IdP has revoked the refresh token), the
-cache file is deleted and the next CLI invocation prints
-`run sam auth login` so the user can re-authenticate.
+If the refresh is rejected (the IdP has revoked the refresh token, the
+entrypoint's idle session timeout has elapsed since the access token was
+issued, or the entrypoint's signing key changed), the cache file is deleted
+and the next CLI invocation prints `run sam auth login` so the user can
+re-authenticate.
 
 Only a cached login is refreshed. A token from `SAM_PLATFORM_TOKEN` or a
 `bearer_token` env var is sent as-is, and a `401` fails the command
@@ -149,12 +158,31 @@ the following sources in priority order:
 4. **No `auth` block** — talk to the platform anonymously (test harness
    only).
 
+The other commands that accept `-m/--manifest` (`sam eval`, `sam api-key`,
+`sam task send`, `sam api`) honour the same `auth` block. Two differences:
+`SAM_AUTH_TOKEN` also overrides it, and with no `auth` block they fall back
+to a `sam auth login` cache entry if one is available: the entry named by
+`target.name` first, but only when that login was made for the same origin
+(scheme, host and port) as the target URL, then one cached under the URL's
+hostname (as `sam auth login <hostname>` creates), else anonymous. So a
+manifest's `target.url` or a `--url` override never carries a name-matched
+login to another origin. `sam eval` and
+`sam api-key` refresh a token found this way on a 401, under that same entry.
+A declared `auth` block that can't produce a token, such as an unset
+`bearer_token` env var or a missing `oauth` login, fails the command instead
+of sending a different identity. These commands also refuse a declared
+`auth: {type: oauth}` login when the target has a `name` and that login was
+made for a different origin than the target URL, whether the URL comes from
+`target.url` or `--url`. `sam config` does not check this, so keep
+`target.url` pointed at the platform the login was made for.
+
 ## Common failure modes
 
 | Symptom | Cause | Fix |
 |---|---|---|
 | `oauth login: timed out after 90s waiting for browser callback` | The browser never reached the loopback listener — usually a popup blocker or a corporate proxy stripping the redirect. | Re-run with `--timeout 5m` and check the browser tab; alternatively paste the printed URL into a browser by hand. |
 | `oauth login: state mismatch` | An old browser tab from a previous login attempt was reused. | Close all Agent Mesh login tabs and re-run. |
+| `target "<name>": its sam auth login was issued for <origin>, not <origin>` | The manifest declares `auth: {type: oauth}` with a `target.name`, but `target.url` or `--url` points at a different platform than that login was made for. | Point `target.url` (or `--url`) at the platform the login was made for, or run `sam auth login --target <name> --url <platform-url>` to log in under that name for the new platform. |
 | `tokencache: no cached credentials (target "dev")` | The cache was never populated, or `sam auth logout` removed it. | `sam auth login dev` (or pass the full hostname). |
 | `auth requires HTTPS — provide an https:// URL` | Typed `http://...` (or `--url http://...`). | Use the `https://` form; bare hostnames auto-derive HTTPS. |
 | `oauth: refresh token denied` | The IdP rotated/revoked the refresh token. | The cache is auto-cleared; just re-run `sam auth login`. |
@@ -170,8 +198,8 @@ Useful when authoring or debugging declarative-config repos: after a `sam config
 
 ```sh
 # GET, target resolved from the auth cache
-sam api --target dev /api/v1/platform/agents
-sam api --target dev /api/v1/platform/agents --jq '.data[].name'
+sam api --target dev /api/v2/platform/agents
+sam api --target dev /api/v2/platform/agents --jq '.data[].name'
 
 # Walk a paginated list (`PaginatedResponse` envelope; nextPage is the next page number)
 sam api --target dev /api/v1/sessions --paginate --jq '.data[].id'
@@ -182,17 +210,17 @@ sam api --target dev -X PATCH  /api/v1/sessions/$SID --field 'name=triage notes'
 sam api --target dev -X DELETE /api/v1/sessions/$SID -i
 
 # Full body from a file or stdin
-sam api --target dev -X PUT /api/v1/platform/agents/$ID --input agent.json
-cat agent.json | sam api --target dev -X PUT /api/v1/platform/agents/$ID --input -
+sam api --target dev -X PUT /api/v2/platform/agents/$ID --input agent.json
+cat agent.json | sam api --target dev -X PUT /api/v2/platform/agents/$ID --input -
 
 # Inspect status line + headers
 sam api --target dev /api/v1/user -i
-sam api --target dev /api/v1/platform/agents --verbose   # method, URL, redacted headers, RTT on stderr
+sam api --target dev /api/v2/platform/agents --verbose   # method, URL, redacted headers, RTT on stderr
 
 # A local desktop or embedded run is served over plain http://. `sam api`
 # refuses to send a bearer token to an http:// URL unless you pass --insecure
 # (the same flag also skips TLS verification on https:// targets).
-sam api --target desktop --insecure /api/v1/platform/agents
+sam api --target desktop --insecure /api/v2/platform/agents
 ```
 
 ### Body construction
@@ -206,14 +234,18 @@ sam api --target desktop --insecure /api/v1/platform/agents
 
 ### Target resolution
 
-Precedence (highest first): `--url` › `--target <cached>` › `--manifest <file>` › `SAM_WEBUI_URL` env var › single-cache-entry shortcut. `--target` is the usual choice when you've already run `sam auth login`.
+Precedence (highest first): `--url` › `--target <cached>` › `--manifest <file>` › `SAM_WEBUI_URL` env var › single-cache-entry shortcut. `--target` is the usual choice when you've already run `sam auth login`. A manifest resolves `target.url`, else `target.name` (`desktop` or a login name), and its `auth` block picks the token even when `--url` / `--target` replace the URL. A token the manifest selects (its `auth` block, or the login its `target.name` names) is sent only to that target: an absolute URL whose scheme, host, or port differs exits `2` before any request. Use a relative path, or pass the other host as `--url` to send a `bearer_token` credential there deliberately. A named login, whether matched by `target.name` or declared with `auth: {type: oauth}`, is used only on the origin it was issued for.
 
 ### Exit codes
 
 - `0` — 2xx success.
 - `1` — 4xx (response envelope written to stdout for scripting; one-line `errorId` summary to stderr).
 - `2` — 5xx or usage error (e.g. mutually-exclusive flags, malformed `-H`).
-- `3` — network / TLS / token-refresh failure.
+- `3` — network / TLS / token-refresh failure, or a target or credential that can't be resolved (for example a `--manifest` that fails to load, or a manifest login made for a different origin).
+
+### Deprecated routes
+
+When the platform marks a route it answered as deprecated, or as returning a deprecated field (the `X-Solace-Api-Deprecated` response header, whose value links to the notice), `sam api`, `sam config`, `sam eval` and `sam api-key` collect it. At the end of the run, one `warning: this run called platform API routes that are deprecated or return deprecated fields: …` line goes to stderr, naming each route once with its notice link. It never goes to stdout or into a `--format json` document, so scripts that parse output are unaffected. The call itself still works.
 
 ### When to reach for it vs. the dedicated subcommands
 

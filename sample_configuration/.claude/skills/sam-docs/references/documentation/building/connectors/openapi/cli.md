@@ -1,12 +1,15 @@
 ---
+published: true
 title: OpenAPI Connectors via the CLI
 description: Configure an OpenAPI connector as declarative YAML and apply it with the Agent Mesh CLI, so agents can call the operations of a REST API described by an OpenAPI specification.
 sidebar_position: 2
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # OpenAPI Connectors via the CLI
 
-An OpenAPI connector turns each operation in an OpenAPI 3.0 or 3.1 specification into a tool that agents invoke through natural language. You define the connector as a declarative config resource and apply it with the Agent Mesh CLI, instead of using the Agent Mesh UI. To configure the same connector in the UI, and to read about how the connector reads the specification and its authentication options in depth, see [OpenAPI Connectors](./index.md).
+An OpenAPI connector turns each operation in an OpenAPI 3.0 or 3.1 specification into a tool that agents invoke through natural language. You define the connector as a declarative config resource and apply it with the Solace Agent Mesh CLI, instead of using the Agent Mesh UI. To configure the same connector in the UI, and to read about how the connector reads the specification and its authentication options in depth, see [OpenAPI Connectors](./index.md).
 
 The following sections describe the YAML shape and the `sam config` command workflow.
 
@@ -99,9 +102,19 @@ For `auth_type: oauth`:
 | `auth_oauth_token_url`                   | Yes      |                        | The token endpoint where codes are exchanged for access tokens                        |
 | `auth_oauth_refresh_url`                 | No       |                        | Refresh endpoint; defaults to the token endpoint when unset                          |
 | `auth_oauth_client_id`                   | Yes      |                        | Your OAuth2 client identifier                                                        |
-| `auth_oauth_client_secret`               | No       |                        | Your OAuth2 client secret; leave empty for PKCE-only flows (secret)                  |
+| `auth_oauth_client_secret`               | No       |                        | Your OAuth2 client secret; leave empty for flows that use only Proof Key for Code Exchange (secret) |
 | `auth_oauth_scopes`                      | No       |                        | Space-separated scopes to request, such as `read write`                              |
 | `auth_oauth_token_endpoint_auth_method`  | No       | `client_secret_basic`  | How to authenticate at the token endpoint: `client_secret_basic`, `client_secret_post`, or `none` |
+| `auth_oauth_pkce`                        | No       | `enabled`              | Whether each sign-in sends a Proof Key for Code Exchange (PKCE) challenge: `enabled` or `disabled` (the PKCE field in the Agent Mesh UI) |
+
+When `auth_oauth_pkce` is `enabled`, the connector sends a PKCE challenge with each sign-in, and sends the matching verifier with the token request. The challenge uses the `S256` method. Be aware of the following details:
+
+- If you omit `auth_oauth_pkce`, Agent Mesh uses `enabled`. For more information about the effect on connectors that already exist, see [Upgrading Existing Connectors](#upgrading-existing-connectors).
+- Set `auth_oauth_pkce` to `disabled` only when sign-in fails with PKCE enabled, as it can with Atlassian Cloud confidential clients. PKCE protects the authorization code from interception, so disabling it removes that protection.
+- When `auth_oauth_token_endpoint_auth_method` is `none`, the connector always sends PKCE, because a client without a secret needs PKCE to protect the authorization code.
+- Agent Mesh returns a validation error if you combine `none` with `disabled`. `sam config plan` does not check this combination, but `sam config apply` reports the validation error.
+
+Each OAuth connector stores its own tokens for each user. Agent Mesh shows the connector's `name` in the sign-in prompt, so give the connector a name your users recognize.
 
 ### Referencing Secrets
 
@@ -167,6 +180,43 @@ sam config apply
 
 For the full command reference, see [Platform Service](../../../concepts/platform-service.md).
 
+## Upgrading Existing Connectors
+
+When you upgrade from an Agent Mesh version earlier than 2.611.0, Agent Mesh sets `auth_oauth_pkce` to `disabled` on every OAuth connector that existed before the upgrade, except those with `auth_oauth_token_endpoint_auth_method: none`. These connectors keep signing in without PKCE, as before. Users still sign in once more, as described later in this section.
+
+A declarative config repository that you wrote before the upgrade has no `auth_oauth_pkce` for these connectors, which means `enabled`. The next `sam config apply` therefore turns PKCE on for them and redeploys the deployed agents and workflows that use them. Run `sam config plan` first to preview the change. If the authorization server rejects PKCE, choose one of the following before you apply:
+
+- Run `sam config pull --url <platform-url> -o <repository-directory> --merge --only connector` to write the stored `auth_oauth_pkce: disabled` into your connector files. The `--merge` flag lets pull write into your existing repository, and `--only connector` leaves your other files unchanged. Pull rewrites each credential field into a `${KIND_NAME_FIELD}` placeholder variable, such as `${CONNECTOR_CRM_API_AUTH_OAUTH_CLIENT_SECRET}` for the example that follows, so export those variables before you run `sam config apply`. For more information, see [Export Running State with Pull](../../declarative-config/exporting-and-migrating.md#export-running-state-with-pull).
+- Add `auth_oauth_pkce: disabled` to the connector yourself, as the following example shows:
+
+```yaml
+# connectors/crm-api.yaml
+kind: connector
+name: crm-api
+description: "CRM REST API, signed in to with each user's own account."
+spec:
+  type: api
+  subtype: openapi
+  values:
+    specification_url: "https://api.example.com/openapi.json"
+    base_url: "https://api.example.com/v1"
+    auth_type: "oauth"
+    auth_oauth_authorization_url: "https://login.example.com/authorize"
+    auth_oauth_token_url: "https://login.example.com/token"
+    auth_oauth_client_id: "crm-client"
+    auth_oauth_client_secret: ${CRM_CLIENT_SECRET}
+    auth_oauth_pkce: "disabled"
+```
+
+Make sure `manifest.yaml` lists `crm-api` under `resources.connectors`.
+
+The upgrade also gives each OAuth connector its own stored tokens, and each user signs in once more to each OAuth connector. Each agent and workflow keeps using the shared tokens until you redeploy it. To redeploy from the CLI, run `sam config apply`. Be aware of the following details:
+
+- The apply redeploys every agent whose deployment is out of sync. After the upgrade, these agents include each deployed agent that uses an OAuth connector.
+- The apply redeploys a workflow only when the apply changes that workflow or a connector that the workflow uses, or when the workflow is not deployed or its last deployment failed. It does not redeploy any other deployed workflow.
+
+For more information about redeploying the other workflows and the rest of the upgrade steps, see [Upgrading OAuth2/OIDC Connectors](./index.md#upgrading-oauth2oidc-connectors).
+
 ## Security Considerations
 
 OpenAPI connectors use a shared credential model: any user whose request reaches the agent can invoke any operation the connector's credentials allow. Use read-only API credentials and the `allow_list` to limit which operations agents can invoke. For more information, see [Configuring Connectors](../index.md).
@@ -198,6 +248,10 @@ Check the following:
 - The `auth_type` and its fields match what the API expects
 - The `auth_apikey_name` matches the header or query parameter the API requires
 - For `auth_type: oauth`, the authorization endpoint, token endpoint, client ID, and client secret are correct
+
+### OAuth Sign-In Fails
+
+If the authorization server rejects PKCE, set `auth_oauth_pkce` to `disabled`. You cannot disable PKCE on a connector whose `auth_oauth_token_endpoint_auth_method` is `none`.
 
 ### Agents Report That Operations Are Not Available
 

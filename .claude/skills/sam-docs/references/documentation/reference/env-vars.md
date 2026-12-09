@@ -3,6 +3,8 @@ published: true
 title: Environment Variables
 description: Every environment variable the Agent Mesh runtime reads, plus the authentication and secret placeholders that appear in shipped YAML samples, grouped by concern with defaults and related YAML keys.
 sidebar_position: 1030
+type: reference
+tags: [product:agent-mesh]
 ---
 
 # Environment Variables
@@ -40,13 +42,14 @@ These variables set the directories the runtime uses for data, skills, tool bina
 | `DO_NOT_TRACK` | — | sam | Stops `sam` commands from sharing or recording product analytics when set to any value other than `0` or `false`. It does not affect the product analytics that Agent Mesh reports while it runs, and it does not change the recorded analytics decision. | — |
 | `ENABLE_EMBED_RESOLUTION` | `true` | yaml | Controls whether the agent resolves late-stage `«type:params»` embed tokens. | `enable_embed_resolution` |
 | `NO_COLOR` | — | sam | Disables ANSI color in `sam config plan` and `sam config apply` output when set to any non-empty value, the same as passing `--no-color`. | — |
-| `SAM_AUTH_TOKEN` | — | sam | Sets the bearer token for `sam api`, `sam task send`, `sam task run`, and `sam eval`. These commands provide no `--token` flag. | — |
+| `SAM_AUTH_TOKEN` | — | sam | Sets the bearer token for `sam api`, `sam api-key`, `sam task send`, `sam task run`, and `sam eval`. These commands provide no `--token` flag. | — |
 | `SAM_BUILTIN_SKILLS_DIR` | bundled | Secure Tool Runtime | Overrides the directory of built-in skill bundles. | — |
 | `SAM_CHROMIUM_PATH` | resolves `chromium`, `chrome`, then `google-chrome` on the `PATH` | Secure Tool Runtime | Sets the path to the Chromium binary the Mermaid renderer uses. | — |
 | `SAM_CONTAINER_HOST_MOUNT_SCOPE` | — | sam, Entrypoint Executor | Sets the host mount scope for container-mode tool volumes. | — |
 | `SAM_DATA_DIR` | `./sam-data` | all | Sets the root directory for filesystem artifacts, SQLite databases, identity keys, entrypoint trust signing keys, and agent resources. | `artifact_service.base_path` |
 | `SAM_HOME` | `$XDG_CONFIG_HOME/sam` | sam | Sets the root directory for `sam` CLI settings and wizard state. | — |
-| `SAM_PLATFORM_TOKEN` | — | sam | Sets the bearer-token override for `sam config apply`, `sam manifest apply`, and `sam plan`. | — |
+| `SAM_PLATFORM_TOKEN` | — | sam | Sets the bearer token for the `sam config` commands, which do not read `SAM_AUTH_TOKEN`. For `sam api`, `sam api-key`, `sam task send`, `sam task run`, and `sam eval`, it applies only when `SAM_AUTH_TOKEN` is unset. Set a pipeline's API key here. | — |
+| `SAM_PPTX_TEMPLATE_PROFILE` | `neutral` | yaml | Sets the default template profile for PowerPoint decks that agents create: `neutral`, `solace_2025`, or `none`. A profile set in an agent's tool configuration takes precedence. The variable applies only to a Kubernetes deployment, where the Helm chart starts the Agent-Workflow Executor with the base configuration file that contains this placeholder. It has no effect in the desktop bundle or in any `sam run`. | `tool_defaults.pptx_create_presentation.template_profile` |
 | `SAM_SANDBOX_DIR` | bundled with the app, with a development fallback elsewhere | sam | Sets the directory of prebuilt Linux sandbox binaries used to build the Secure Tool Runtime container image. | — |
 | `SAM_SKILLS_DIR` | `<SAM_HOME>/skills` (container images use `/opt/sam/skills`) | Agent-Workflow Executor, Secure Tool Runtime, Platform | Sets the directory scanned for skill manifests. | `skills_base_path` |
 | `SAM_SKILLS_LINUX_DIR` | `<SAM_HOME>/skills-linux` | sam | Sets the Linux-flavored skills directory mounted into the Secure Tool Runtime sandbox container. | — |
@@ -56,24 +59,33 @@ These variables set the directories the runtime uses for data, skills, tool bina
 | `SAM_TOOL_PYTHON_VERSION` | `3.11` | sam | Sets the Python version `sam toolset package` and `sam skill package` build a bundled Python tool against. | — |
 | `SAM_TOOL_TARGET_ARCH` | `arm64` | sam | Sets the target CPU architecture `sam toolset package` and `sam skill package` build for. | — |
 | `SAM_TOOL_TARGET_OS` | `linux` | sam | Sets the target operating system `sam toolset package` and `sam skill package` build for. | — |
+| `SAM_VOLUME_DATABASE_URL` | falls back to `DATABASE_URL`, then to a SQLite file under `SAM_VOLUME_ROOT` | yaml | Sets the URL of the database in which the Entrypoint Executor and the Agent-Workflow Executor record the persistent volumes that stateful tools use. When the executors run on more than one host, set the same database for all of them, because a SQLite file cannot be written safely from more than one host and the recorded volumes can become stale or corrupted. | `volume_service.database_url`, `volume_database_url` |
 | `SAM_VOLUME_ROOT` | `<SAM_DATA_DIR>/volumes` (container images use `/app/data/volumes`) | all | Sets the persistent-volume root for stateful tools such as `claude_code`. | `volume_root` |
 | `SAM_WEBUI_URL` | — | sam | Sets the base URL of the web UI entrypoint when a `sam` subcommand is given no `--target`. | — |
 | `SEED_BUILTIN_AGENTS` | `true` | yaml | Controls whether the Platform seeds the built-in agents into an empty database on first run. | `seed_builtin_agents` |
-| `STR_RECONCILE_INTERVAL` | `5m` | Secure Tool Runtime | Sets how often the Secure Tool Runtime reconciles its tool and skill manifests, as a Go duration such as `2m30s`. | — |
+| `STR_LOG_CUSTOM_TOOL_OUTPUT` | `false` | yaml | Controls whether the Secure Tool Runtime logs the output of custom tools (error text, standard error, file paths) in full, as it does for built-in tools. Leave it off when the people who upload tools are not the people who read the logs. | `log_custom_tool_output` |
+| `STR_RECONCILE_INTERVAL` | `3m` | Secure Tool Runtime | Sets how often the Secure Tool Runtime reconciles its tool and skill manifests, as a Go duration such as `2m30s`. | — |
 | `STR_SANDBOX_MODE` | `direct` | yaml | Selects the Secure Tool Runtime sandbox isolation strategy: `direct`, `bwrap`, or `prlimit-only`. | `sandbox.mode` |
 | `STR_SECCOMP_BIND_DENY` | off | Secure Tool Runtime | Denies the `bind` syscall in the Secure Tool Runtime seccomp profile when set to `1`, `true`, `yes`, or `on`. | — |
-| `STR_WORK_BASE_DIR` | `/tmp/sam-str-work` | yaml | Sets the base working directory for Secure Tool Runtime tool execution. | `sandbox.work_base_dir` |
+| `STR_TOOL_MODEL_ALIAS` | `general` | yaml | Sets the model alias the Secure Tool Runtime uses for a remote tool's model calls when the tool's configuration sets no `_model_alias`. If the Platform service cannot resolve an alias other than `general`, the tool's model call fails. Only `general` falls back to the `model` settings in the Secure Tool Runtime configuration. For more information, see [Choosing the Model for a Remote Tool](../building/tools.md#choosing-the-model-for-a-remote-tool). | `tool_model_alias` |
+| `STR_WORK_BASE_DIR` | `/tmp/sam-str-work` | yaml | Sets the base directory for the per-invocation working directories of Secure Tool Runtime tools. On startup, the Secure Tool Runtime deletes working directories left behind by instances that have stopped. | `sandbox.work_base_dir` |
 | `USE_TEMPORARY_QUEUES` | `true` | all | Controls whether event-broker queues are temporary rather than durable. | `broker_connection.temporary_queue` |
 | `VAULT_ADDR` | — | sam | Sets the HashiCorp Vault server address for manifest `!vault:` secret references. | — |
 | `VAULT_TOKEN` | falls back to `~/.vault-token` | sam | Sets the Vault authentication token. | — |
 
 ## Connectivity
 
-These variables configure the event-broker connection, the HTTP listen ports, the Transport Layer Security (TLS) material, and Model Context Protocol (MCP) connection verification. Agent Mesh honors the standard Go proxy convention (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`) on all outbound HTTP clients. Each agent declares its own credentials, so check an agent's configuration for the variables it expects.
+These variables configure the event-broker connection, the HTTP listen ports, the Transport Layer Security (TLS) material, and Model Context Protocol (MCP) connection verification. Agent Mesh honors the standard Go proxy convention (`HTTP_PROXY`, `HTTPS_PROXY`) on outbound HTTP clients. Two components ignore these variables and connect directly:
+
+- The Platform service ignores them when it discovers tools from an MCP server, reads an OpenAPI specification URL, checks a Web Search connector's API key, or fetches an external agent's agent card and its OAuth 2.0 client-credentials token. It blocks loopback and private-network addresses for those fetches unless `SAM_PLATFORM_ALLOW_PRIVATE_MCP` is `true`.
+- An Agent Link Entrypoint that you create on the Platform service, either on the **Entrypoints** page or with `sam config apply`, ignores them when it sends a wake call or a token request to a link agent's `wake.url` or `wake.tokenUrl` address. It blocks loopback and private-network addresses unless `SAM_AGENT_LINK_ALLOW_PRIVATE_WAKE` is set to `1`, `true`, or `yes`.
+
+An Agent Link Entrypoint in a runtime configuration file uses the proxy variables and does not block loopback or private-network addresses.
+
+Each agent declares its own credentials, so check an agent's configuration for the variables it expects.
 
 | Name | Default | Scope | Description | Related YAML key |
 |---|---|---|---|---|
-| `ALL_PROXY` | — | all | Sets the proxy URL applied to outbound traffic when the scheme-specific variables are unset. | — |
 | `FASTAPI_HTTPS_PORT` | HTTPS disabled | Entrypoint Executor | Sets the optional HTTPS listen port for the entrypoint. Pair it with `SSL_CERTFILE` and `SSL_KEYFILE`. | — |
 | `FASTAPI_PORT` | `8800` | Entrypoint Executor | Sets the HTTP listen port for the Entrypoint Executor. | — |
 | `HTTP_PROXY` | — | all | Sets the proxy URL for outbound HTTP requests. | — |
@@ -81,7 +93,10 @@ These variables configure the event-broker connection, the HTTP listen ports, th
 | `PLATFORM_API_HOST` | `localhost` | yaml | Sets the HTTP listen host for the Platform service. | — |
 | `PLATFORM_API_PORT` | `8001` | yaml | Sets the HTTP listen port for the Platform service. | — |
 | `PLATFORM_SERVICE_URL` | — | yaml | Sets the Platform external base URL stamped onto connector specification URLs. Empty means the Platform is mounted behind this entrypoint. | — |
-| `SAM_MCP_CONNECTOR_TLS_VERIFY` | `true` | Agent-Workflow Executor, Platform | Disables TLS verification for MCP HTTP transports when set to `false`. Per-connector configuration still takes precedence. | `ssl_config.verify` |
+| `SAM_AGENT_LINK_ALLOW_PRIVATE_WAKE` | `false` | Entrypoint Executor | Lets an Agent Link Entrypoint created on the Platform service send wake calls and token requests to loopback and private-network addresses, including carrier-grade network address translation (NAT) addresses (`100.64.0.0/10`), when set to `1`, `true`, or `yes`. Reserved addresses, such as cloud metadata, link-local, unspecified (`0.0.0.0` or `::`), broadcast, and multicast IP addresses, stay blocked. Anyone who can create or edit link agents can then make the Entrypoint Executor call any loopback or private-network address. | — |
+| `SAM_MCP_CONNECTOR_TLS_DIR` | — | Platform | Sets the one directory the Platform service reads the TLS files of an MCP connector from. The `ssl_config.ca_bundle`, `ssl_config.client_cert`, and `ssl_config.client_key` paths of a connector must be absolute and inside it. Without it, the Platform service refuses a connector that names any of these files. The Agent-Workflow Executor does not read it, but it opens the same paths, so mount the files there too. | — |
+| `SAM_MCP_CONNECTOR_TLS_VERIFY` | `true` | Agent-Workflow Executor, Platform | Disables TLS verification for MCP HTTP transports when set to `false`. Per-connector configuration still takes precedence, except that a connector managed through the Platform service cannot set `ssl_config.verify`. | `ssl_config.verify` |
+| `SAM_PLATFORM_ALLOW_PRIVATE_MCP` | `false` | Platform | Lets the Platform service connect to loopback and private-network addresses, including carrier-grade network address translation (NAT) addresses (`100.64.0.0/10`), when it discovers tools from an MCP server, reads an OpenAPI specification URL, checks a Web Search connector's API key, or fetches an external agent's agent card and its OAuth 2.0 client-credentials token. Link-local and cloud metadata addresses stay blocked. The setting applies to the whole Platform service, so anyone who can view connectors, or add or edit connectors or external agents, can then make it fetch any loopback or private-network address, including services on the same host or pod and in your internal network. The `connector:*:read` scope alone gives that access. Use it for local development, or when you trust everyone who has those permissions with access to your internal network. | — |
 | `SOLACE_BROKER_PASSWORD` | `default` | all | Sets the event-broker password. | `broker_connection.broker_password` |
 | `SOLACE_BROKER_URL` | `ws://localhost:8008` | all | Sets the event-broker connection URL. An empty or unset value switches the runtime to development event-broker mode. | `broker_connection.broker_url` |
 | `SOLACE_BROKER_USERNAME` | `default` | all | Sets the event-broker username. | `broker_connection.broker_username` |
@@ -101,10 +116,8 @@ Runtime large language model (LLM) wiring is canonical: the agent reads `LLM_SER
 | `AUDIO_TRANSCRIPTION_API_BASE` | — | yaml | Sets the base URL for the speech-to-text service. | — |
 | `AUDIO_TRANSCRIPTION_API_KEY` | — | yaml | Sets the API key for the speech-to-text service. | — |
 | `AUDIO_TRANSCRIPTION_MODEL_NAME` | — | yaml | Sets the model name for the speech-to-text service. | — |
-| `AZURE_SPEECH_KEY` | — | yaml | Sets the API key for Azure Speech Services. | — |
-| `AZURE_SPEECH_REGION` | — | yaml | Sets the region for Azure Speech Services. | — |
+| `AZURE_FEDERATED_TOKEN_FILE` | — | Entrypoint Executor, Agent-Workflow Executor, Secure Tool Runtime, Platform | Sets the path to the Kubernetes service account token that a model with the Azure Workload Identity authentication type exchanges for a Microsoft Entra access token. The Helm chart or the Microsoft Azure Workload Identity webhook sets it. The authentication type is available only when this variable and `SAM_AZURE_WORKLOAD_IDENTITY_ENABLED` are both set. For more information, see [Authenticating Models with Azure Workload Identity](../building/models/azure-workload-identity.md). | — |
 | `GEMINI_API_BASE` | `https://generativelanguage.googleapis.com` | yaml | Overrides the Gemini API base URL. | — |
-| `GEMINI_TTS_URL` | `https://generativelanguage.googleapis.com/v1beta` | yaml | Sets the Gemini text-to-speech endpoint. | — |
 | `IMAGE_DESCRIPTION_MODEL_NAME` | — | yaml | Sets the vision model used to describe images. | — |
 | `IMAGE_MODEL_NAME` | — | Platform | Sets the image-generation model. | model alias `image_gen` |
 | `IMAGE_SERVICE_API_KEY` | — | Platform | Sets the API key for the image-generation service. | — |
@@ -124,8 +137,7 @@ Runtime large language model (LLM) wiring is canonical: the agent reads `LLM_SER
 | `LLM_SERVICE_OAUTH_TOKEN_REFRESH_BUFFER_SECONDS` | `300` | yaml | Sets how many seconds before expiry the OAuth token refresh fires. | — |
 | `LLM_SERVICE_OAUTH_TOKEN_URL` | — | yaml | Sets the OAuth 2.0 token endpoint for the LLM proxy. | — |
 | `LLM_SERVICE_PLANNING_MODEL_NAME` | — | Agent-Workflow Executor, Platform | Sets the planning model string for agents. | model alias `planning` |
-| `STT_PROVIDER` | `openai` | yaml | Selects the speech-to-text provider. | `provider` |
-| `TTS_PROVIDER` | `gemini` | yaml | Selects the text-to-speech provider: `gemini`, `azure`, or `polly`. | `provider` |
+| `SAM_AZURE_WORKLOAD_IDENTITY_ENABLED` | `false` | Entrypoint Executor, Agent-Workflow Executor, Platform | Offers the Azure Workload Identity authentication type for Microsoft Foundry models when set to `true`. The Helm chart sets it from `samDeployment.azureWorkloadIdentity.enabled`. The authentication type also requires `AZURE_FEDERATED_TOKEN_FILE`. | — |
 
 The first-run wizard auto-detects standard provider variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `AZURE_OPENAI_API_KEY`, and similar) and writes the matched key into `LLM_SERVICE_API_KEY` for runtime use. In production, set `LLM_SERVICE_API_KEY` directly. The provider-specific names are used only by the wizard.
 
@@ -150,8 +162,9 @@ These variables select the artifact storage backend (filesystem, Amazon S3, S3-c
 | `GCS_CREDENTIALS_JSON` | — | all | Sets inline Google service-account JSON in place of a file on disk. | — |
 | `GCS_PROJECT` | — | all | Sets the Google Cloud project ID for the Google Cloud Storage backend. | — |
 | `GOOGLE_APPLICATION_CREDENTIALS` | — | all | Sets the path to a Google service-account credentials file for the Google Cloud Storage backend. | — |
-| `NOTIFY_DATABASE_URL` | falls back to `PLATFORM_DATABASE_URL` | yaml | Sets the database URL for the notification service. | `database_url` |
-| `NOTIFY_RETENTION_DAYS` | `30` | yaml | Sets how many days the notification service retains inbox entries. | `retention_days` |
+| `NOTIFY_CONFIRM_BASE_URL` | — | yaml | Has no effect. Users turn on a Slack, Microsoft Teams, or Google Chat channel in the Agent Mesh UI, so the notification service sends no verification code or confirmation link. The service accepts a valid value so that existing deployments continue to start. A value that is not valid still stops the service from starting. A valid value is an absolute HTTP or HTTPS URL with no query string and a fragment that is an Agent Mesh UI route starting with `#/`. You can remove the setting. | `confirm_base_url` |
+| `NOTIFY_DATABASE_URL` | falls back to `PLATFORM_DATABASE_URL` | yaml | Sets the database URL for the notification service. When it is empty, the service uses the Platform service's database. For more information, see [Configuring Notifications (Early Access)](../administering/notifications.md). | `database_url` |
+| `NOTIFY_RETENTION_DAYS` | `30` | yaml | Sets how many days the notification service keeps a read notification before deleting it. The service never deletes unread notifications automatically. A value of `0` or less turns the deletion off. | `retention_days` |
 | `OBJECT_STORAGE_BUCKET_NAME` | — | all | Sets the default bucket used by any component without its own override. | — |
 | `OBJECT_STORAGE_FS_ROOT` | — | Platform | Sets the local filesystem root for the Platform filesystem backend, for development use. | — |
 | `OBJECT_STORAGE_TYPE` | `filesystem` | all | Selects the artifact backend: `filesystem`, `s3`, `gcs`, `azure`, or `memory` (test only). The shipped configuration supplies `filesystem` through `${OBJECT_STORAGE_TYPE, filesystem}`; with no `artifact_service` block the code falls back to `s3`. | `artifact_service.type` |
@@ -188,7 +201,9 @@ These variables configure the OpenID Connect (OIDC) client credentials, the sing
 | `OIDC_INSECURE_SKIP_VERIFY` | `false` | yaml | Skips TLS verification when contacting the identity provider, for development use. | `insecure_skip_verify` |
 | `OIDC_ISSUER` | — | yaml | Sets the OIDC issuer URL used for discovery. | `issuer` |
 | `OIDC_REDIRECT_URI` | `http://localhost:8800/api/v1/auth/callback` | yaml | Overrides the OIDC callback URI. | `redirect_uri` |
+| `OIDC_SCOPES` | `openid email profile offline_access` | yaml | Sets the scopes requested at login, separated by spaces or commas. The value replaces the default list, so include `openid`. Set it when your identity provider returns the group claim only for a dedicated scope, such as `groups`. Agent Mesh 2.569.0 and later read this variable. On Kubernetes, set the `sam.oauthProvider.oidc.scopes` Helm value instead of this variable. For more information, see [Requesting Additional Scopes](../administering/enabling-sso.md#requesting-additional-scopes). | `scopes` |
 | `ROLE_DEFINITIONS_PATH` | `config/auth/role-to-scope-definitions.yaml` | yaml | Sets the path to the role-to-scope definitions file. | `authorization_service.role_to_scope_definitions_path` |
+| `SESSION_IDLE_TIMEOUT_SECONDS` | `14400` | yaml | Logs a web session out after this many seconds without user activity and refuses to renew a token issued longer ago than this. `0` turns the idle timeout off. | `sam_access_token.idle_timeout_seconds` |
 | `SESSION_SECRET_KEY` | — | Entrypoint Executor | Signs entrypoint session cookies. The `sam` CLI wizard manages a companion `SAM_SESSION_SECRET`. | `session_secret_key` |
 | `TOOL_OAUTH_CLIENT_ID` | — | Agent-Workflow Executor | Sets the tool OAuth client ID used when dynamic client registration is unavailable. | — |
 | `TOOL_OAUTH_CLIENT_SECRET` | — | Agent-Workflow Executor | Sets the tool OAuth client secret used when dynamic client registration is unavailable. | — |
@@ -248,13 +263,11 @@ To validate a deployment, `sam-doctor` also reads the runtime variables document
 
 ## Entrypoint and Channel
 
-These variables configure each entrypoint: the entrypoint IDs, the web UI branding and behavior, the Cross-Origin Resource Sharing (CORS) allowlist, the topic-prefix namespace, the channel credentials for Slack, Microsoft Teams, and email, and the MCP entrypoint listen surface. Event-mesh entrypoints read their per-instance event broker overrides through the `BROKER_URL_<envSuffix>` family described under [Dynamic-Name Patterns](#dynamic-name-patterns).
+These variables configure each entrypoint: the entrypoint IDs, the web UI branding and behavior, the Cross-Origin Resource Sharing (CORS) allowlist, the topic-prefix namespace, the channel credentials for Slack and Microsoft Teams, and the MCP entrypoint listen surface. Event-mesh entrypoints read their per-instance event broker overrides through the `BROKER_URL_<envSuffix>` family described under [Dynamic-Name Patterns](#dynamic-name-patterns).
 
 | Name | Default | Scope | Description | Related YAML key |
 |---|---|---|---|---|
 | `CORS_ALLOWED_ORIGIN_REGEX` | — | yaml | Sets the CORS allowlist regular expression for the web UI entrypoint. | `cors_allowed_origin_regex` |
-| `EMAIL_EXTERNAL_BASE_URL` | — | Entrypoint Executor | Sets the external base URL for the email entrypoint. | — |
-| `EMAIL_GATEWAY_ID` | configured | yaml | Identifies an email entrypoint instance. | `gateway_id` |
 | `FEEDBACK_PUBLISHING_ENABLED` | `false` | yaml | Controls whether the web UI entrypoint publishes each feedback submission to the event broker. | `feedback_publishing.enabled` |
 | `FRONTEND_APP_NAME` | the product name | yaml | Sets the application name that the web UI shows as the browser tab title. | `frontend_app_name` |
 | `FRONTEND_COLLECT_FEEDBACK` | `true` | yaml | Controls whether the web UI collects thumbs-up and thumbs-down feedback. | `frontend_collect_feedback` |

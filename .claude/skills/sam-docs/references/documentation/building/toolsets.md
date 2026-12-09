@@ -3,6 +3,8 @@ published: true
 title: Creating Toolsets
 description: Author, package, upload, and attach a toolset — the end-to-end flow for shipping custom tool code into a running mesh through the Platform service.
 sidebar_position: 7
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Creating Toolsets
@@ -16,7 +18,7 @@ flowchart LR
   a[Author] --> b[Package] --> c[Upload] --> d[Attach] --> e[Verify]
 ```
 
-1. Author the tools with the Agent Mesh tool software development kit (SDK).
+1. Author the tools with the Solace Agent Mesh tool software development kit (SDK).
 2. Package them into an uploadable zip with `sam toolset package`.
 3. Upload the zip through the Toolsets page in the Agent Mesh UI.
 4. Attach the toolset to an agent and supply any per-agent configuration.
@@ -67,7 +69,7 @@ def get_forecast(city: str, ctx: SandboxToolContextFacade) -> ToolResult:
         city: City to look up the forecast for.
     """
     ctx.send_status(f"looking up forecast for {city}")
-    return ToolResult.ok({"forecast": f"Sunny in {city}, 22 C."})
+    return ToolResult.ok(f"Forecast for {city}", data={"forecast": f"Sunny in {city}, 22 C."})
 
 
 cli = tool_cli(get_forecast)
@@ -96,6 +98,23 @@ tools:
 
 A tool can declare configuration the operator supplies when attaching it to an agent: an API key, an endpoint, a default. Declare it on the tool (the SDK's config-schema decorator for Python, `WithConfigSchema` for Go) and mark secret fields `secret: true`. The Platform service renders a form for these fields on the agent-edit page and masks secret values.
 
+### Choosing the Model a Tool Calls
+
+A tool that calls a model through the Secure Tool Runtime uses the model that the reserved `_model_alias` key names. Every tool accepts the key without declaring it. Set it in the toolset's `spec.config`, at the top level for every tool or under a tool's name for one tool. The following example sets `fast` for every tool in the `weather` toolset and `large` for its `get_forecast` tool:
+
+```yaml
+# weather.yaml
+kind: toolset
+name: weather
+spec:
+  config:
+    _model_alias: fast
+    get_forecast:
+      _model_alias: large
+```
+
+An agent can override the model for one tool in its `toolsetConfigs` entry. For the full model order, the per-agent override, and what the Platform service rejects, see [Choosing the Model for a Remote Tool](./tools.md#choosing-the-model-for-a-remote-tool).
+
 ### Restricting Who Can Run a Tool
 
 By default, any caller who can invoke an agent can run every tool attached to it. To gate one tool behind role-based access control (RBAC), add a `required_scopes` key to the toolset's configuration, keyed by tool name. Each value is a list of scope strings. The caller must hold every scope in the list to invoke that tool:
@@ -116,11 +135,11 @@ Use the shape `tool:<toolset>__<tool>:<verb>`. The middle segment is the registe
 The `sam config apply` command enforces two rules:
 
 - Keys must be tool names the package registers. Because this is a security control, it fails closed. If the toolset has not finished discovery, Agent Mesh rejects every entry rather than accepting it.
-- Each value must be a non-empty list of concrete `tool:` scopes, written as exact strings. The `*` wildcard and the `_` sentinel are not supported in a required scope.
+- Each value must be a non-empty list of concrete `tool:` scopes, written as exact strings. The `*` wildcard and its older `_` spelling are not supported in a required scope.
 
 A tool also cannot declare a configuration field named `required_scopes`, because the key is reserved. That collision surfaces later, when the Secure Tool Runtime discovers the package. The Secure Tool Runtime skips the offending tool, and the toolset reports a discovery error rather than a validation failure.
 
-To remove a gate, set `required_scopes: {}`. Omitting the key preserves whatever is already stored, the same way the per-tool `auth` block behaves.
+To remove a gate, set `required_scopes: {}`. Omitting the key preserves whatever is already stored, the same way the per-tool `auth` block behaves. For that block, see [Secure User-Delegated Tool Access](../administering/secure-user-delegated-access.md).
 
 Renaming or removing a gated tool in a later package version fails discovery closed. The toolset goes to `Failed` with an error naming the tool the gate points at, reports that the package no longer registers that tool, and does not reach `Ready`. This behavior is deliberate. Accepting the upload would deploy the tool ungated while the stored configuration still reports it as protected. The toolset configuration stays editable in this state so that you can recover in place. Point the entry at the new tool name or delete the entry, and the toolset returns to `Ready`.
 

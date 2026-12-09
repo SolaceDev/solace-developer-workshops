@@ -1,6 +1,6 @@
 # Helm Quickstart (local or connected evaluation)
 
-Stand up SAM on Kubernetes for evaluation using the Helm chart's self-contained defaults — embedded broker, bundled PostgreSQL, bundled object storage. This is the **same chart** you later promote to production: values change at promotion, the architecture doesn't. Applies to the go-only 2.x chart line (take the exact chart version from the `Charts/` filename in your download).
+Stand up Agent Mesh on Kubernetes for evaluation using the Helm chart's self-contained defaults — embedded broker, bundled PostgreSQL, bundled object storage. This is the **same chart** you later promote to production: values change at promotion, the architecture doesn't. Applies to the go-only 2.x chart line (take the exact chart version from the `Charts/` filename in your download).
 
 ## Prerequisites
 
@@ -63,8 +63,10 @@ Health checks:
 
 ```bash
 curl -s http://localhost:8080/health
-curl -s http://localhost:8080/api/v1/platform/health
+curl -s http://localhost:8080/api/v2/platform/health
 ```
+
+A `404` from `/api/v2/platform/health` while `/health` is OK means the release is older than 2.542 and does not serve them, not that the platform is down; check `/api/v1/platform/health` instead. A `sam` CLI newer than the server stops with an "upgrade Agent Mesh" message for the same reason, and a CLI older than the server gets `410 Gone` on the `/api/v1/platform` routes that moved to `/api/v2`; keep the CLI and the server on the same release.
 
 > Any `helm upgrade` or pod restart drops an existing `kubectl port-forward` (the forward is bound to a specific pod) — re-establish it afterward and re-check `/health`.
 

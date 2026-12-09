@@ -1,16 +1,23 @@
 ---
-title: Document Database Connectors via the CLI (Experimental)
+published: true
+title: Document Database Connectors via the CLI
 description: Define a Document Database connector as declarative-config YAML and apply it into Agent Mesh with sam config.
 sidebar_position: 2
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
-# Document Database Connectors via the CLI (Experimental)
+# Document Database Connectors via the CLI
 
-:::warning
-This feature is in the Experimental stage and under active development. Configuration schemas and behavior are subject to change. We recommend that you do not use this feature in production environments.
+:::note
+The MongoDB connector is in the Beta stage. Its configuration schemas and behavior are subject to change.
 :::
 
-To configure this connector in the Agent Mesh UI, see [Document Database Connectors (Experimental)](./index.md). This page covers authoring the connector as version-controllable YAML, called *declarative config*: the YAML specific to the `connector` kind. For the `sam config plan`, `apply`, and `pull` workflow that applies to every kind, see [Managing Configuration as Code (Early Access)](../../declarative-config/index.md).
+:::warning
+The DynamoDB connector is in the Experimental stage and under active development. Its configuration schemas and behavior are subject to change. We recommend that you do not use the DynamoDB connector in production environments.
+:::
+
+To configure this connector in the Solace Agent Mesh UI, see [Document Database Connectors](./index.md). This page covers authoring the connector as version-controllable YAML, called *declarative config*: the YAML specific to the `connector` kind. For the `sam config plan`, `apply`, and `pull` workflow that applies to every kind, see [Managing Configuration as Code](../../declarative-config/index.md).
 
 Each connector is one file under the `connectors/` directory of a declarative-config repo. The `spec.type` and `spec.subtype` fields select the connector schema, and `spec.values` carries the same configuration fields available in the Agent Mesh UI. Reference secret fields as `${VAR}` environment placeholders that are resolved at apply time and never written to the file.
 
@@ -103,7 +110,7 @@ List the connector in your manifest, preview with `sam config plan -m manifest.y
 sam config apply -m manifest.yaml
 ```
 
-`apply` creates the connector, or updates it in place if it already exists. Provide each `${VAR}` secret as an environment variable in the shell that runs `apply`. To confirm the result, export it back into YAML with `sam config pull -o ./pulled --url http://127.0.0.1:8800 --only connector`, or open the **Connectors** page in the Agent Mesh UI. For details on the manifest format, the `plan`/`apply`/`pull` commands, and secret handling, see [Managing Configuration as Code (Early Access)](../../declarative-config/index.md).
+`apply` creates the connector, or updates it in place if it already exists. Provide each `${VAR}` secret as an environment variable in the shell that runs `apply`. To confirm the result, export it back into YAML with `sam config pull -o ./pulled --url http://127.0.0.1:8800 --only connector`, or open the **Connectors** page in the Agent Mesh UI. For details on the manifest format, the `plan`/`apply`/`pull` commands, and secret handling, see [Managing Configuration as Code](../../declarative-config/index.md).
 
 ## Troubleshooting
 
@@ -143,7 +150,7 @@ sam config apply -m manifest.yaml
 
 You have a Document Database connector defined as version-controllable YAML and applied with `sam config apply`. From here:
 
-- To assign the connector to an agent and see the tools it exposes, see [Document Database Connectors (Experimental)](./index.md).
-- To manage every resource kind through the same workflow, see [Managing Configuration as Code (Early Access)](../../declarative-config/index.md).
+- To assign the connector to an agent and see the tools it exposes, see [Document Database Connectors](./index.md).
+- To manage every resource kind through the same workflow, see [Managing Configuration as Code](../../declarative-config/index.md).
 - To configure the other data connectors, see [Graph Database Connectors via the CLI (Experimental)](../graph-db/cli.md) and [Search Connectors via the CLI (Experimental)](../search/cli.md).
 - For an overview of connecting external systems, see [Configuring Connectors](../index.md).

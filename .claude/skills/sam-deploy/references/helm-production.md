@@ -110,6 +110,7 @@ ingress:
 ```
 
 - `sam.dnsName` is the external hostname; it drives the host portion of every emitted URL, including the OIDC redirect URI. `ingress.host` (defaults to empty) is the Ingress rule's host — set it, usually to the same value as `sam.dnsName`. `ingress.className` is `nginx`, `alb`, `traefik`, or `gce`.
+- Deploys and updates of agents, workflows, and entrypoints, and rollbacks of agents and workflows, are synchronous: each stops the running instance and then starts the new one, and each step can take up to 60 seconds. A failed workflow deployment rolls back to the last good one, which takes at least another 60 seconds, and more for a workflow with several instances. Set the request and idle timeouts on the ingress controller and on any load balancer in front of Agent Mesh to at least 120 seconds (at least 180 seconds to cover a failed workflow deployment, and higher for a workflow with several instances), or a slow deploy is cut off before Agent Mesh answers.
 
 ### OIDC + RBAC
 
@@ -148,9 +149,12 @@ dataStores:
       enabled: true
 samDeployment:
   serviceAccount:
+    name: "sam-solace-agent-mesh-sa"
     annotations:
       eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/my-sam-role"
 ```
+
+GWE, AWE and STR share this one service account (default `<release>-solace-agent-mesh-sa`). `serviceAccount.name` is required whenever `serviceAccount.annotations` or `dataStores.objectStorage.workloadIdentity.enabled` is set; the render fails without it. Upgrading a release whose cloud identity trusts the former per-component `-gwe-sa` name: set `name` to that former name (the render error prints it), or re-point the cloud identity at the new name.
 
 Per-cloud service-account annotation:
 
@@ -159,6 +163,24 @@ Per-cloud service-account annotation:
 - `iam.gke.io/gcp-service-account` (GCP)
 
 Omit the static credentials (`accessKey` / `secretKey`, `accountKey`, or `credentialsJson`) when workload identity is enabled.
+
+## Azure Workload Identity for models
+
+To let Microsoft Foundry (`azure_openai`) models sign in to Azure without a stored key:
+
+```yaml
+samDeployment:
+  serviceAccount:
+    name: "sam-solace-agent-mesh-sa"
+  azureWorkloadIdentity:
+    enabled: true
+    # audience: api://AzureADTokenExchange   # default; ignored when Microsoft's webhook mounts the token
+```
+
+- The chart mounts a projected token into GWE/AWE/STR and sets `SAM_AZURE_WORKLOAD_IDENTITY_ENABLED=true` and `AZURE_FEDERATED_TOKEN_FILE`. If the pods carry `azure.workload.identity/use: "true"` (Azure Blob workload identity, or `podLabels`), the webhook supplies the token and the chart sets only the flag.
+- Enable only in a namespace that runs one organization's Agent Mesh: any pod running as the service account can sign in as every identity that trusts it.
+- The cluster's service account issuer must be publicly reachable; any Kubernetes cluster works (AKS, EKS, GKE, others), no Azure webhook needed. The Azure identity then needs a federated credential for that issuer, `system:serviceaccount:<namespace>:<service-account>`, and the audience; the **Models** form shows all four values. Model setup lives in `sam-author-agent` / `sam-declarative-config`.
+- `podLabels` values must be strings (quote `"true"`).
 
 ## Trust custom CA certificates
 
@@ -203,9 +225,11 @@ Tip: use `extraSecretEnvironmentVars` to source env vars from existing Kubernete
 ```bash
 kubectl get pods -n sam -l app.kubernetes.io/instance=sam -w
 curl -s https://sam.example.com/health
-curl -s https://sam.example.com/api/v1/platform/health
+curl -s https://sam.example.com/api/v2/platform/health
 kubectl logs -n sam -l app.kubernetes.io/instance=sam --tail 200
 ```
+
+A `404` from `/api/v2/platform/health` while `/health` is OK means the release is older than 2.542 and does not serve them, not that the platform is down; check `/api/v1/platform/health` instead. A `sam` CLI newer than the server stops with an "upgrade Agent Mesh" message for the same reason, and a CLI older than the server gets `410 Gone` on the `/api/v1/platform` routes that moved to `/api/v2`; keep the CLI and the server on the same release.
 
 The Console at `https://<your-dns-name>` redirects to your IdP for login.
 

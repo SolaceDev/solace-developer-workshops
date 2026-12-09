@@ -3,11 +3,13 @@ published: true
 title: What Are Tools?
 description: "An introduction to tools in Agent Mesh: what they are, the types available, and how agents use them to interact with external systems."
 sidebar_position: 550
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # What Are Tools?
 
-A *tool* is a discrete capability an agent can invoke: run a SQL query, search the internet, generate a chart, convert a PDF, send an email. Tools are how agents reach data and side effects. Everything an agent does beyond the language model's own text generation, it does by calling one.
+A *tool* is a discrete capability an agent can invoke: run a SQL query, search the internet, generate a chart, convert a PDF, post a Slack message. Tools are how agents reach data and side effects. Everything an agent does beyond the language model's own text generation, it does by calling one.
 
 The language model decides every tool call. The runtime shows the model the list of tools the agent has, along with a description and a parameter schema for each. When the model chooses a tool, the runtime dispatches it, captures the result, and feeds it back into the conversation so the model can decide what to do next.
 

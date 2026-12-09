@@ -81,7 +81,7 @@ in its structured data.
 The pin matters inside a `map`: its iterations, and any workflows they call, share one artifact session,
 so a bare name reads whichever iteration wrote it last. Pass `created_artifact` unchanged to a step that
 reads the file; built-in tools that read an artifact (`load_artifact`, `append_to_artifact`,
-`artifact_grep`, the data-analysis tools, email attachments) accept `name:version`. Where a step needs the
+`artifact_grep`, and the data-analysis tools) accept `name:version`. Where a step needs the
 filename itself — an output filename to rewrite it, or `delete_artifact`, which removes every version and
 so rejects a pinned reference — use `created_artifact_name`.
 
@@ -90,9 +90,9 @@ so rejects a pinned reference — use `created_artifact_name`.
 **input parameter** names, and whether the two coincide varies per tool — `web_request` *takes*
 `output_artifact_filename` but *returns* `filename`, while `query_data_with_sql` both takes and returns
 `output_filename`. For a **built-in**, look it up instead of guessing: `builtin-tools.md` in this skill
-lists the input parameters and result fields of every built-in that declares them, generated from the
-registry — though several registered built-ins are not in that table yet, so treat a miss as "read the
-tool's own description," not "no such tool." For anything else —
+lists the input parameters and result fields of every built-in a built agent can bind, generated from the
+registry — a tool that runs in the Secure Tool Runtime lists its parameters but declares no result fields, and a few
+list no parameters either, so treat a gap as "read the tool's own description," not "no such tool." For anything else —
 MCP, OpenAPI, a toolset or a connector — the result keys are not declared anywhere you can read, so confirm
 the key from the tool's own documentation or from one real run and bind exactly that. Assuming the input
 parameter name carries over, or carrying a name across from another tool, gets you a field the upstream

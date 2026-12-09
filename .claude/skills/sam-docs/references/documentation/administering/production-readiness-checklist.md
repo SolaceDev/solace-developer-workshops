@@ -3,11 +3,13 @@ published: true
 title: Production Readiness Checklist
 description: The pre-production gate — deployment topology, RBAC, secrets, TLS, persistence, observability, probes, runbooks, and rollback. One checkbox per commitment, each linked to the page that owns the detail.
 sidebar_position: 810
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Production Readiness Checklist
 
-This page is the gate an Agent Mesh deployment passes through before it carries production traffic. It is **not** a tutorial for getting the system running — that lives under Installing. It is the operator's last self-audit before directing production traffic to the deployment.
+This page is the gate a Solace Agent Mesh deployment passes through before it carries production traffic. It is **not** a tutorial for getting the system running — that lives under Installing. It is the operator's last self-audit before directing production traffic to the deployment.
 
 Each of the following sections lists the commitments that must be true at the moment a deployment is declared production-ready. Each item has the same shape: a yes/no statement, a one-sentence description of the target state, and a link to the page that owns the detailed procedure.
 
@@ -19,8 +21,8 @@ Each of the following sections lists the commitments that must be true at the mo
 
 The runtime is built to be split across multiple workload classes; running everything in a single process is appropriate for development but is not the production shape.
 
-- [ ] **The Entrypoint Executor, the Agent-Workflow Executor, the Secure Tool Runtime, and the Platform service run as independent workloads.** Each can be scaled, restarted, and rolled independently. The single-process mode is reserved for local development and desktop builds.
-- [ ] **The Agent-Workflow Executor, the Secure Tool Runtime, and the Platform service each run at least two replicas.** A single replica is a single point of failure on these classes; the event broker discovers them independently, so extra replicas need no coordination. See [Installing Kubernetes for Production](../installing/kubernetes/production.md) for the per-deployment-mode replica wiring.
+- [ ] **The Entrypoint Executor, the Agent-Workflow Executor, and the Secure Tool Runtime run as independent workloads.** Each can be scaled, restarted, and rolled independently. The single-process mode is reserved for local development and desktop builds.
+- [ ] **The Agent-Workflow Executor and the Secure Tool Runtime each run at least two replicas.** A single replica is a single point of failure on these classes; the event broker discovers them independently, so extra replicas need no coordination. See [Installing Kubernetes for Production](../installing/kubernetes/production.md) for the per-deployment-mode replica wiring.
 - [ ] **If the Entrypoint Executor runs more than one replica, it sits behind a session-affinity load balancer with a shared Postgres session store.** Sessions, conversation history, and the Server-Sent Events (SSE) event buffer are all database-backed and shared across pods, so a multi-replica Entrypoint Executor is supported on Postgres (not on a per-pod SQLite file). Two narrow caveats: the live SSE fan-out is in-process, so a client that lands on a different pod mid-task is served from the durable event log with up to about 1 second of extra tail latency, which session affinity avoids; and runtime entrypoint registration deduplicates per-process, the expected competing-consumers pattern when every pod runs the same entrypoints. See [Installing Kubernetes for Production](../installing/kubernetes/production.md).
 - [ ] **An Entrypoint Executor that hosts a WhatsApp entrypoint runs as a single replica.** The WhatsApp entrypoint keeps reply routing and per-sender state in memory, so with a second replica some replies never arrive and others may arrive twice. Every Entrypoint Executor replica runs the same entrypoints, so this limit also applies to the other entrypoints that the Entrypoint Executor hosts. See [WhatsApp Entrypoints (Early Access)](../building/entrypoints/whatsapp/index.md).
 - [ ] **The event broker is a Solace event broker (or a managed equivalent).** The dev event broker is local-development-only and is not a supported production transport.
@@ -56,8 +58,8 @@ The Transport Layer Security (TLS) surface has three boundaries — the inbound 
 - [ ] **The entrypoint's inbound HTTP / SSE listener terminates TLS at the edge** (ingress controller, cloud load balancer, or service-mesh sidecar). Direct exposure of the listener with no TLS in front is not a production shape. See [Configuring TLS](./tls.md).
 - [ ] **The event broker connection is TLS** (a `tcps://` URL on a Solace event broker) with the workload trusting the event broker's issuing certificate authority (CA). See [Configuring TLS](./tls.md).
 - [ ] **OIDC, LLM, and MCP outbound calls use TLS.** The IdP discovery URL and JSON Web Key Set (JWKS) URL are HTTPS; the LLM provider endpoint is HTTPS; every MCP server URL is HTTPS unless explicitly inside a trusted internal mesh. See [Configuring TLS](./tls.md).
-- [ ] **A certificate-expiry monitor is alerting on the workload's trust store.** Certificate expiry on a running workload is a common failure mode that an alert reliably prevents; pick the alerting path that fits your platform — cert-manager, an AWS Certificate Manager (ACM) event, a Prometheus exporter, or a vendor-side notification. See [Configuring TLS](./tls.md).
-- [ ] **If your environment uses an internal CA, the workload's trust store includes that CA.** A handshake that fails in production but works in staging is almost always a missing internal-CA bundle.
+- [ ] **A certificate-expiry monitor is alerting on the workload's truststore.** Certificate expiry on a running workload is a common failure mode that an alert reliably prevents; pick the alerting path that fits your platform — cert-manager, an AWS Certificate Manager (ACM) event, a Prometheus exporter, or a vendor-side notification. See [Configuring TLS](./tls.md).
+- [ ] **If your environment uses an internal CA, the workload's truststore includes that CA.** A handshake that fails in production but works in staging is almost always a missing internal-CA bundle.
 
 ## Persistence and Backups
 
@@ -84,7 +86,7 @@ A production-ready deployment ships logs and metrics off the workload to an aggr
 The runtime exposes two health surfaces; production probes use the dedicated one, not the request-path `/health`.
 
 - [ ] **Kubernetes / load-balancer probes point at the dedicated workload health server, not the request-path `/health`.** The request-path endpoint returns `200 OK` with a JSON body (`{"status":"A2A Web UI Backend is running"}`) unconditionally — it confirms the HTTP listener is up, nothing more. The dedicated server emits the JSON envelope (`{"status":"healthy"}` or `{"status":"unhealthy","error":"component <name> unhealthy: <wrapped error>"}`) and is the one that tells you which component is unhealthy. See [Monitoring Your Agent Mesh](./observability.md).
-- [ ] **Per-workload probe ports are mapped correctly in the Helm chart / deployment manifest.** The Entrypoint Executor, the Agent-Workflow Executor, the Secure Tool Runtime, and the Platform service each expose their own health server on their own port — wire each pod's probe to its own port, not a shared listener.
+- [ ] **Per-workload probe ports are mapped correctly in the Helm chart / deployment manifest.** The Entrypoint Executor, the Agent-Workflow Executor, and the Secure Tool Runtime each expose their own health server on their own port. Wire each pod's probe to its own port, not a shared listener.
 - [ ] **Startup, liveness, and readiness are differentiated.** Startup probes give a slow-booting workload time to migrate the database; liveness restarts a stuck process; readiness controls traffic. A single probe shape that conflates the three is a common cause of crash loops during normal startup.
 
 ## Runbooks
@@ -104,7 +106,7 @@ The rollback path is the safety net for every upgrade; it bounds the blast radiu
 - [ ] **The new release has been run end-to-end against a copy of production data in staging.** The migration that runs at the new binary's first boot is the most common upgrade failure mode, and staging reliably catches it when you point staging at a real copy of production data. See [Operator Workflows](./operator-workflows.md).
 - [ ] **The deployment manifest pins the binary version (or container image digest) rather than tracking `latest`.** Production is reproducible; a redeploy returns the same binary unless an operator explicitly raises the version.
 - [ ] **The rollback path returns the deployment to the previous binary without intervention.** A blue-green or canary rollout that switches the load balancer back is the production shape. "Rebuild from the old image" is acceptable only when paired with a documented downtime window.
-- [ ] **Workload-class rolls happen one at a time, not all at once.** Platform service first, then the Entrypoint Executor, then the Agent-Workflow Executor, then the Secure Tool Runtime. Each class can independently report health on its dedicated probe; an unhealthy step is then visible before the next class rolls.
+- [ ] **Workload-class rolls happen one at a time, not all at once.** Roll the Entrypoint Executor first, then the Agent-Workflow Executor, and then the Secure Tool Runtime. Each class can independently report health on its dedicated probe; an unhealthy step is then visible before the next class rolls.
 
 ## Signing Off
 

@@ -2,7 +2,7 @@
 name: sam-docs
 description: The official Solace Agent Mesh documentation as searchable markdown under references/documentation/ — architecture, agents, workflows, entrypoints, tools, skills, artifacts and sessions, declarative config, installing, administering, the CLI and config reference. Grep it before answering a "how does X work" question or citing a field name. Not a routing target on its own; the concierge and the other skills point here for the docs behind a concept.
 metadata:
-  version: main-v2.381.3
+  version: 2.660.0
 ---
 
 # sam-docs

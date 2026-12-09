@@ -1,14 +1,19 @@
 ---
+published: true
 title: MCP Connectors
 description: Configure MCP connectors so agents can discover and invoke tools served by remote Model Context Protocol servers over SSE or Streamable HTTP.
 sidebar_position: 1
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # MCP Connectors
 
 MCP connectors let agents discover and invoke tools served by remote Model Context Protocol (MCP) servers. The Model Context Protocol is a standard interface for agents to interact with external data sources and services. The connector opens a connection to the server over one of two transports: Server-Sent Events (SSE) or Streamable HTTP. It then discovers the tools the server exposes, authenticates each request, and formats tool invocations on behalf of agents. Agents invoke these tools through natural language.
 
-Agent Mesh supports remote MCP servers only. It does not support local MCP servers that communicate over stdio (standard input/output).
+Solace Agent Mesh supports remote MCP servers only. It does not support local MCP servers that communicate over stdio (standard input/output).
+
+To connect agents to AWS Context, use the AWS Context connector, which fills in the server URL and handles AWS authentication for you. For more information, see [AWS Context Connectors (Experimental)](./aws-context.md).
 
 :::note
 MCP connectors require outbound network access from your Agent Mesh deployment to reach the remote MCP server.

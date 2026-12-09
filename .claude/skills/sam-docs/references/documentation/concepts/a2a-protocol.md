@@ -3,6 +3,8 @@ published: true
 title: Agent-to-Agent Protocol
 description: "The Agent-to-Agent wire format Agent Mesh speaks across the event broker: JSON-RPC 2.0 envelope, topic conventions, user-property headers, signal taxonomy, and the JWT trust chain."
 sidebar_position: 595
+type: reference
+tags: [product:agent-mesh]
 ---
 
 # Agent-to-Agent Protocol
@@ -46,7 +48,7 @@ The JSON-RPC method names on the wire:
 | `sam_remote_tool/status` | Secure Tool Runtime | Agent-Workflow Executor | Tool progress update |
 | `sam_remote_tool/init` | Secure Tool Runtime | Agent-Workflow Executor | Tool registration broadcast (one per tool at startup) |
 | `sam_remote_tool/init_request` | Agent-Workflow Executor | Secure Tool Runtime | Request a config-aware schema for a specific tool |
-| `sam_remote_tool/removed` | Secure Tool Runtime | Platform | Tool removed from the manifest |
+| `sam_remote_tool/removed` | Secure Tool Runtime from an earlier release | Platform | Tool removed from the manifest |
 | `sam_remote_tool/failed_discovery` | Secure Tool Runtime | Platform | `--schema` invocation failed for a tool binary |
 
 ## Topic Conventions
@@ -84,16 +86,18 @@ The event broker carries a flat map of string key/value pairs alongside every pa
 | `authToken` | entrypoint | Per-task JWT signed by the entrypoint's trust manager |
 | `a2aUserConfig` | entrypoint | JSON blob carrying `_enterprise_capabilities`, `user_profile`, enrichment outcome |
 | `a2aExtensions` | originating publisher | Comma-separated A2A extension URIs the publisher is using |
-| `gatewayCapabilities` | entrypoint | Capability flags peers forward unchanged. `interactive_plan_verification`: entrypoint can render the deep-research plan card. `interactive_user_input`: entrypoint can render a generic A2UI `user_input_request` surface (`ask_user_question`, tool approval, volume `prompt_user`) and round-trip a response. Web sets both; Slack/Teams set `interactive_user_input`; email sets it only when a magic-link form is configured; MCP/event-mesh leave it unset, so those prompts return a clean error (or, for tool approval, a fail-safe denial) instead of deadlocking. |
+| `gatewayCapabilities` | entrypoint | Capability flags peers forward unchanged. `interactive_plan_verification`: entrypoint can render the deep-research plan card. `interactive_user_input`: entrypoint can render a generic A2UI `user_input_request` surface (`ask_user_question` and tool approval) and round-trip a response. The Web UI entrypoint sets both; Slack, Teams, and WhatsApp set `interactive_user_input` to true; MCP, event mesh, and webhook set `interactive_user_input` to false, so those prompts return a clean error (or, for tool approval, a fail-safe denial) instead of deadlocking. |
 | `callDepth` | delegating agent | Agent-to-agent recursion depth, gated by the per-agent peer-recursion limit |
 | `timestamp` | every publisher | Publication time in epoch milliseconds |
 | `delegating_agent_name` | delegating agent | Set on peer delegation; the receiver verifies the sender without binding the check to a specific task |
+| `traceparent` | any publisher with an active trace span | W3C Trace Context parent span that joins the receiver's spans to the same trace; set only when OpenTelemetry tracing is enabled, and never used for routing or authentication |
+| `tracestate` | the publisher that sets `traceparent` | W3C Trace Context vendor state, forwarded alongside `traceparent` when the publisher has vendor state |
 
-All keys are camelCase except `delegating_agent_name`, which predates the camelCase convention; renaming it now would break any already-deployed component still reading the old key. Reading the map with the wrong case is the most common A2A bug.
+All keys are camelCase with three exceptions. The `delegating_agent_name` key predates the camelCase convention, and renaming it now would break any already-deployed component still reading the old key. The `traceparent` and `tracestate` keys use the lowercase names that the W3C Trace Context specification defines. Reading the map with the wrong case is the most common A2A bug. For more information about how Agent Mesh uses the trace keys, see [Tracing (Experimental)](../administering/observability.md#tracing-experimental).
 
 ## Signal Taxonomy
 
-Streaming status events carry an Agent Mesh-specific signal type in the status-update event's metadata. The most common signals group as follows:
+Streaming status events carry a Solace Agent Mesh-specific signal type in the status-update event's metadata. The most common signals group as follows:
 
 | Category | Signals | Emitted when |
 |---|---|---|
@@ -170,7 +174,7 @@ A2A uses a single signed channel for both authentication and authorization:
 
 Each component holds a signing key for itself and verification keys for every other component, distributed via the trust-card topic. The signing key is bound to the event broker client-username, and event broker ACLs guarantee topic authenticity on the trust-card topic. That is what prevents a compromised peer from impersonating an entrypoint.
 
-Entrypoints persist their signing key across restarts (derived from `session_secret_key` when set, otherwise self-persisted to a file on disk); other components generate a fresh key every restart. See [Trust and Identity Blocks](../reference/config-schema.md#trust-and-identity-blocks).
+Entrypoints keep their signing key across restarts. An entrypoint derives the key from the session secret key when one is set, and otherwise stores the key in a file on disk. Other components generate a fresh key every restart. On Kubernetes, the `sam.sessionSecretKey` Helm value holds the session secret key. For more information about this value, see [Core Agent Mesh Configuration](../reference/helm-values.md#core-agent-mesh-configuration) in Helm Values Reference.
 
 :::warning
 The unsigned `a2aUserConfig._enterprise_capabilities` body field exists for historical reasons but must not be used to populate scopes. Trusting it would let a compromised peer agent re-publish a legitimately signed entrypoint JWT alongside an inflated `_enterprise_capabilities` body, and the receiving agent would honor the inflated scopes. Authorization decisions must derive from the cryptographically verified JWT claims only.

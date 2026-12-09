@@ -1,15 +1,13 @@
 ---
 published: true
-title: Managing Configuration as Code (Early Access)
+title: Managing Configuration as Code
 description: Describe your Agent Mesh resources as YAML and reconcile them with sam config plan, apply, and pull.
 sidebar_position: 0
+type: explanation
+tags: [product:agent-mesh]
 ---
 
-# Managing Configuration as Code (Early Access)
-
-:::warning
-This feature is in the Early Access stage and under active development. Configuration schemas and behavior are subject to change. We recommend that you do not use this feature in production environments.
-:::
+# Managing Configuration as Code
 
 *Declarative config* describes the resources in Solace Agent Mesh, such as agents, entrypoints, workflows, models, toolsets, and connectors, as plain YAML in a directory you keep under version control. The `sam config` commands reconcile the Platform service to match that YAML: `plan` shows what would change, `apply` makes the change, and `pull` exports the running state back into editable YAML. This is the version-controllable counterpart to building resources in the web UI, and it suits GitOps and automation because the YAML in your repository is authoritative.
 
@@ -38,7 +36,11 @@ This page is the overview. The rest of the section covers one part of the workfl
 - [Planning and Applying Changes](./planning-and-applying.md) covers `plan` and `apply`, the flags that shape an apply, and the CI/CD pattern.
 - [Exporting and Migrating](./exporting-and-migrating.md) covers `pull` (export a running platform into YAML) and `migrate` (convert older config into clean YAML).
 - [Secrets and Variables](./secrets-and-variables.md) covers `${VAR}` substitution, Vault references, and how secrets stay out of your repository.
+- [Loading Secrets Using a Cloud Secret Store](./secrets-from-cloud-stores.md) covers supplying `${VAR}` values from AWS Secrets Manager, Google Cloud Secret Manager, or Azure Key Vault in a pipeline.
 - [Configuration Kinds](./configuration-kinds.md) is the catalog of every kind you can manage, with a link to each kind's authoring page.
+- [Promoting Changes Between Environments](./promoting-changes-between-environments.md) covers a manifest for each environment and a pipeline that promotes changes from staging to production.
+- [Scaling to Several Teams](./scaling-to-several-teams.md) covers a platform repository that imports the resources of each team.
+- [Best Practices for Configuration as Code](./best-practices.md) lists the practices for each stage of the setup.
 
 ## The Declarative-Config Repo at a Glance
 
@@ -94,6 +96,8 @@ sam config apply -m manifest.yaml
 ```
 
 `plan` prints the diff and changes nothing. `apply` runs the creates and updates, then deploys the resources that have a deployment phase. A local desktop instance needs no login; a deployment with sign-in enabled needs a one-time `sam auth login`, covered in [Targets and Authentication](./targets-and-authentication.md).
+
+When you add staging and production deployments, see [Promoting Changes Between Environments](./promoting-changes-between-environments.md). On shared staging and production deployments, let only a pipeline apply changes. When several teams share the deployments, see [Scaling to Several Teams](./scaling-to-several-teams.md).
 
 ## What Next?
 

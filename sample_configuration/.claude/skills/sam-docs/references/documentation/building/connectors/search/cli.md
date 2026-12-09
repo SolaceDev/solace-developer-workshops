@@ -1,7 +1,10 @@
 ---
+published: true
 title: Search Connectors via the CLI (Experimental)
 description: Define a Search connector as declarative-config YAML and apply it into Agent Mesh with sam config.
 sidebar_position: 2
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Search Connectors via the CLI (Experimental)
@@ -10,7 +13,7 @@ sidebar_position: 2
 This feature is in the Experimental stage and under active development. Configuration schemas and behavior are subject to change. We recommend that you do not use this feature in production environments.
 :::
 
-To configure this connector in the Agent Mesh UI, see [Search Connectors (Experimental)](./index.md). This page covers authoring the connector as version-controllable YAML, called *declarative config*: the YAML specific to the `connector` kind. For the `sam config plan`, `apply`, and `pull` workflow that applies to every kind, see [Managing Configuration as Code (Early Access)](../../declarative-config/index.md).
+To configure this connector in the Solace Agent Mesh UI, see [Search Connectors (Experimental)](./index.md). This page covers authoring the connector as version-controllable YAML, called *declarative config*: the YAML specific to the `connector` kind. For the `sam config plan`, `apply`, and `pull` workflow that applies to every kind, see [Managing Configuration as Code](../../declarative-config/index.md).
 
 Each connector is one file under the `connectors/` directory of a declarative-config repo. The `spec.type` and `spec.subtype` fields select the connector schema, and `spec.values` carries the same configuration fields available in the Agent Mesh UI. Reference secret fields as `${VAR}` environment placeholders that are resolved at apply time and never written to the file.
 
@@ -102,6 +105,8 @@ spec:
     external_id: ${METRICS_OPENSEARCH_EXTERNAL_ID}
 ```
 
+The IAM role must have `aoss:APIAccessAll` on the collection, and the collection's data access policy must include the role. Serverless collections don't support delete-by-query, and only search collections accept updates or indexing with an explicit document ID. For more information about the permissions for each operation and these limits, see [How the Agent Queries OpenSearch](./index.md#how-the-agent-queries-opensearch).
+
 ### OpenSearch Values
 
 | Field | Required | Default | Description |
@@ -125,13 +130,13 @@ List the connector in your manifest, preview with `sam config plan -m manifest.y
 sam config apply -m manifest.yaml
 ```
 
-`apply` creates the connector, or updates it in place if it already exists. Provide each `${VAR}` secret as an environment variable in the shell that runs `apply`. To confirm the result, export it back into YAML with `sam config pull -o ./pulled --url http://127.0.0.1:8800 --only connector`, or open the **Connectors** page in the Agent Mesh UI. For details on the manifest format, the `plan`/`apply`/`pull` commands, and secret handling, see [Managing Configuration as Code (Early Access)](../../declarative-config/index.md).
+`apply` creates the connector, or updates it in place if it already exists. Provide each `${VAR}` secret as an environment variable in the shell that runs `apply`. To confirm the result, export it back into YAML with `sam config pull -o ./pulled --url http://127.0.0.1:8800 --only connector`, or open the **Connectors** page in the Agent Mesh UI. For details on the manifest format, the `plan`/`apply`/`pull` commands, and secret handling, see [Managing Configuration as Code](../../declarative-config/index.md).
 
 ## Troubleshooting
 
 ### Connection Refused at Startup
 
-**Symptom:** The agent logs `connection failed` or `dial tcp: connection refused`.
+**Symptom:** The agent reports `Connection failed` or `dial tcp: connection refused`. For OpenSearch, the network error follows `Schema introspection failed: list indices:` when the agent describes the cluster's indexes, or `query failed:` and the operation name (for example, `query failed: search:`) when a query runs.
 
 **Most likely cause:** The cluster endpoint is unreachable. The hostname or port is wrong, or a firewall, VPC setting, or security group blocks the connection.
 
@@ -151,7 +156,15 @@ sam config apply -m manifest.yaml
 
 **Most likely cause:** The AWS credentials are incorrect, the configured region does not match the domain's region, or the IAM role or user has no access policy on the domain.
 
-**Solution:** Confirm `region` matches the domain's region exactly. Verify the IAM policy grants `es:ESHttpGet` and `es:ESHttpPost` (or `es:*`) on the domain ARN. For OpenSearch Serverless, confirm the data access policy is configured in the console.
+**Solution:** Confirm `region` matches the domain's region exactly. Verify the IAM policy grants `es:ESHttpGet` and `es:ESHttpPost` (or `es:*`) on the domain ARN. These permissions apply to managed OpenSearch domains. For a Serverless collection, see [OpenSearch Serverless Returns Forbidden](#opensearch-serverless-returns-forbidden).
+
+### OpenSearch Serverless Returns Forbidden
+
+**Symptom:** Requests to an OpenSearch Serverless collection fail with a `403 Forbidden` response.
+
+**Most likely cause:** The IAM role or user does not have the `aoss:APIAccessAll` IAM permission, the collection's data access policy does not include the role or user or lacks the permission for the operation, or the collection's network policy blocks access from the Agent Mesh deployment.
+
+**Solution:** Allow `aoss:APIAccessAll` on the collection in the IAM policy attached to the role or user. Add the role or user to a data access policy that grants `aoss:DescribeIndex` and `aoss:ReadDocument` on the collection's indexes, plus `aoss:WriteDocument` if the agent writes documents. Confirm the collection's network policy allows access from the Agent Mesh deployment. Data access policy changes can take a few minutes to apply.
 
 ### Unresolved `${VAR}` in the Connection
 
@@ -174,6 +187,6 @@ sam config apply -m manifest.yaml
 You have a Search connector defined as version-controllable YAML and applied with `sam config apply`. From here:
 
 - To assign the connector to an agent and see the tools it exposes, see [Search Connectors (Experimental)](./index.md).
-- To manage every resource kind through the same workflow, see [Managing Configuration as Code (Early Access)](../../declarative-config/index.md).
-- To configure the other data connectors, see [Document Database Connectors via the CLI (Experimental)](../document-db/cli.md) and [Graph Database Connectors via the CLI (Experimental)](../graph-db/cli.md).
+- To manage every resource kind through the same workflow, see [Managing Configuration as Code](../../declarative-config/index.md).
+- To configure the other data connectors, see [Document Database Connectors via the CLI](../document-db/cli.md) and [Graph Database Connectors via the CLI (Experimental)](../graph-db/cli.md).
 - For an overview of connecting external systems, see [Configuring Connectors](../index.md).

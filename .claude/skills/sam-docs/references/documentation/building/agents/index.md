@@ -3,11 +3,13 @@ published: true
 title: Creating Agents
 description: Create, configure, and manage agents from the Agent Mesh UI.
 sidebar_position: 1
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Creating Agents
 
-An agent is a large language model (LLM) loop shaped by a set of instructions, a model, and the tools it can call. For more information about agents, see [What Is an Agent?](../../concepts/what-is-an-agent.md). An agent runs inside the Agent-Workflow Executor, the process that hosts the LLM loop and dispatches tool calls. You describe the agent through the Agent Mesh UI, and the runtime brings it online. There is no YAML to write and no restart required.
+An agent is a large language model (LLM) loop shaped by a set of instructions, a model, and the tools it can call. For more information about agents, see [What Is an Agent?](../../concepts/what-is-an-agent.md). An agent runs inside the Agent-Workflow Executor, the process that hosts the LLM loop and dispatches tool calls. You describe the agent through the Solace Agent Mesh UI, and the runtime brings it online. There is no YAML to write and no restart required.
 
 ## Agent Configuration
 Each agent you build is composed of the following configuration that you can configure and modify:
@@ -23,7 +25,7 @@ Each agent you build is composed of the following configuration that you can con
   - **Communication Modes** — The communication modes include the input and output modes supported by the agent. You can specify the inputs and outputs as files or text. The defaults are `text`.
 
 
-When you create an agent, Solace Agent Mesh stores it, deploys it, and makes it available for you and other agents to use. You can create and manage agents from the **Agent Management** page in the Agent Mesh UI. For information about:
+When you create an agent, Agent Mesh stores it, deploys it, and makes it available for you and other agents to use. You can create and manage agents from the **Agents** page (**Builder** > **Agents**) in the Agent Mesh UI. For information about:
 - Viewing Agents, see [Viewing Agents](#viewing-agents)
 - Creating Agents, see [Creating an Agent](#creating-an-agent)
 - Managing Existing Agents, see [Managing Agents](#managing-agents)
@@ -33,15 +35,15 @@ Alternatively, you can also create agents using the Agent Mesh CLI. For more inf
 
 ## Prerequisites
 
-If authentication and role-based access control (RBAC) are enabled on your Agent Mesh, **Builder** > **Agent Management** may not be available in the navigation bar. You may need to contact your Agent Mesh administrator to configure access for you. For more information, see [RBAC Reference](../../reference/rbac-reference.md). Before proceeding, ensure you see **Builder** in the navigation bar as shown:
+If authentication and role-based access control (RBAC) are enabled on your Agent Mesh, **Builder** > **Agents** may not be available in the navigation bar. You may need to contact your Agent Mesh administrator to configure access for you. For more information, see [RBAC Reference](../../reference/rbac-reference.md). Before proceeding, ensure you see **Builder** in the navigation bar as shown:
 
 ![Builder option in the navigation bar.](../../../../static/img/Builder-Available-in-UI.png)
 
 ## Viewing Agents
 
-To access Agent Management, in the UI, select **Builder** > **Agent Management** from the navigation bar.
+To access the **Agents** page, in the UI, select **Builder** > **Agents** from the navigation bar.
 
-The Agent Management page shows the agents that are available in the following tabs:
+The **Agents** page shows the agents that are available in the following tabs:
 - **Deployed**: Agents that are online and ready for use with Agent Mesh. All built-in agents, including the Orchestrator, appear in this tab.
 - **Undeployed**: Agents that are saved but not yet running or available to Agent Mesh.
 
@@ -67,9 +69,9 @@ For a broader, multi-turn conversational flow that also refines the draft with y
 
 Perform the following steps to create an agent using AI:
 
-1. In the Agent Mesh UI, select **Builder**  >  **Agent Management** from the navigation bar.
+1. In the Agent Mesh UI, select **Builder**  >  **Agents** from the navigation bar.
 
-2. On the Agent Management page, select **Add Agent** > **Create New Agent**. For example, you can type the following text to describe the problem or goal:
+2. On the **Agents** page, select **Add Agent** > **Create New Agent**. For example, you can type the following text to describe the problem or goal:
    ```
       We require a release-notes assistant for a software team. When given a list of merged changes, group them into Features, Fixes, and Breaking Changes, and write a concise summary formatted in Markdown. The release note should have an informative, friendly, and professional tone. Ask clarifying questions if the version number or release date is missing or if it is not clear what the changes are accomplishing.
    ```
@@ -97,13 +99,13 @@ You can create an agent manually. This method allows you to specify the agent co
 
 To create an agent manually, perform the following steps:
 
-1. In the UI, select **Builder** > **Agent Management** from the navigation bar.
+1. In the UI, select **Builder** > **Agents** from the navigation bar.
 
-2. On the Agent Management page, select **Add Agent** > **Create New Agent**.
+2. On the **Agents** page, select **Add Agent** > **Create New Agent**.
 
 3. Click **Create Manually**.
 
-4. In the Create Agent dialog box, enter values for the **Name** and **Description** fields, then click **Continue**. For example:
+4. In the Create Agent dialog, enter values for the **Name** and **Description** fields, then click **Continue**. For example:
     - **Name**: `My-First-release-notes-assistant`
     - **Description**: `Turns a list of merged changes into a grouped Markdown release-notes summary.`
 

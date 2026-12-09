@@ -87,7 +87,7 @@ global:
 
 - `imageRegistry` redirects every image to your registry; the chart builds references as `<registry>/<repository>:<tag>`, so include any project/namespace path in this value. To mirror only some images, set `image.registry` on the individual component instead.
 - `imagePullSecrets` is a list of **plain string** secret names (not `- name: …` objects — the chart's `values.schema.json` requires strings and rejects the object form with `got object, want string`), and is **mutually exclusive** with `global.imagePullKey` — an air-gapped install uses the secret, not the `--set-file` key.
-- If the cluster reaches the LLM (or other endpoints) through a proxy, add the proxy env vars under `environmentVariables` (`HTTP_PROXY` / `HTTPS_PROXY`).
+- If the cluster reaches the LLM (or other endpoints) through a proxy, add the proxy env vars under `environmentVariables` (`HTTP_PROXY` / `HTTPS_PROXY`). The Platform service ignores them, and connects directly, when it discovers tools from an MCP server, reads an OpenAPI specification URL, checks a Web Search connector's API key, or fetches an external agent's card and OAuth token. Those fetches also refuse loopback and private-network addresses unless `SAM_PLATFORM_ALLOW_PRIVATE_MCP: "true"` is set under `environmentVariables`. That setting applies to the whole Platform service: anyone who can view connectors, or add or edit connectors or external agents, can then make it fetch any loopback or private-network address, so recommend it only when those users are trusted. A host reachable only through the proxy is unavailable to those fetches. An Agent Link Entrypoint created on the Platform service (the **Entrypoints** page or `sam config apply`) likewise ignores the proxy for its wake calls and token requests to a link agent, and refuses loopback and private-network addresses unless `SAM_AGENT_LINK_ALLOW_PRIVATE_WAKE: "true"` is set under `environmentVariables`; anyone who can create or edit link agents can then make it call those addresses.
 - For a production air-gapped install, add the external broker / DB / object-store and OIDC/TLS values from helm-production.md to this same file.
 
 Install (no `imagePullKey` — the pull secret is in the values file):
@@ -105,7 +105,9 @@ helm install sam /path/to/solace-agent-mesh-<chart-version>.tar.gz \
 ```bash
 kubectl get pods -n sam -l app.kubernetes.io/instance=sam -w
 curl -s https://<your-dns-name>/health
-curl -s https://<your-dns-name>/api/v1/platform/health
+curl -s https://<your-dns-name>/api/v2/platform/health
 ```
+
+A `404` from `/api/v2/platform/health` while `/health` is OK means the release is older than 2.542 and does not serve them, not that the platform is down; check `/api/v1/platform/health` instead. A `sam` CLI newer than the server stops with an "upgrade Agent Mesh" message for the same reason, and a CLI older than the server gets `410 Gone` on the `/api/v1/platform` routes that moved to `/api/v2`; keep the CLI and the server on the same release.
 
 Full key list → helm-values.md; production externals (broker/DB/storage, OIDC/TLS) → helm-production.md; install failures → helm-troubleshoot.md.

@@ -34,6 +34,12 @@
   manifests safe — apply without `--prune` and the rest of the platform
   is untouched. Only reach for `--prune` with a full manifest that is
   genuinely the complete desired state.
+- **Reading `kept (a create in this apply resolved to it)` as a failed
+  delete.** The user started signing in with the email the role file
+  declares after `plan` ran, so plan showed a create beside a delete of
+  the grant they already hold. Apply found the create resolved to that
+  grant and kept it. The user still holds the role; the next `plan`
+  shows an update that re-records the grant under the declared subject.
 - **Omitting `systemPrompt` on a standard agent.** The platform enforces
   it at create/update time: a
   `standard` agent (the only supported type) without a system prompt is

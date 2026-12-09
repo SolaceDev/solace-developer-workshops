@@ -163,6 +163,57 @@ output_mapping:
       - "{{fallback_handler.output}}"
 ```
 
+### Classify and Route with a Decision Node (Early Access)
+
+A `type: decision` node asks a decision model typed questions about its `input` in one call and routes on the answer. For a narrow classification, such as which team owns a ticket, it replaces the classify agent and `switch` pair above. The workflow's `decision` block names the decision model, and the node's input is sent to that model's provider, a third party.
+
+```yaml
+decision:
+  model_alias: ticket-router          # a model registered with modelType: decision
+nodes:
+  - id: triage
+    type: decision
+    input:
+      ticket: "{{workflow.input.ticket}}"
+    questions:
+      department:
+        type: choice
+        instructions: "Which team should own this ticket?"
+        criteria:
+          billing: "Payment, invoice or refund issues"
+          technical: "Bugs, errors or outages"
+          other: "Anything else"
+    route_on: department
+    routes: {billing: billing_desk, technical: tech_desk}
+    default: general_desk             # catches `other`, the one option with no route
+    min_confidence: 0.8               # a less confident answer escalates
+    escalate: reclassify              # escalation_mode: reroute, the default
+
+  - id: reclassify
+    type: agent
+    agent_name: Classifier
+    depends_on: [triage]
+    input:
+      ticket: "{{workflow.input.ticket}}"
+    instruction: "Return `department`: exactly one of billing, technical or other."
+    output_schema_override:           # the field named after route_on, an enum of its options
+      type: object
+      properties:
+        department: {type: string, enum: [billing, technical, other]}
+      required: [department]
+
+  - {id: billing_desk, type: agent, agent_name: BillingDesk, depends_on: [triage], input: {ticket: "{{workflow.input.ticket}}"}}
+  - {id: tech_desk, type: agent, agent_name: TechDesk, depends_on: [triage], input: {ticket: "{{workflow.input.ticket}}"}}
+  - {id: general_desk, type: agent, agent_name: GeneralDesk, depends_on: [triage], input: {ticket: "{{workflow.input.ticket}}"}}
+```
+
+- Every route, `default` and `escalate` target lists the decision node in `depends_on`; the workflow fails to load otherwise.
+- A Jev model (on TypeSafe's own API or through OpenRouter), an OpenAI or Gemini decision model, or GPT-6 Luna Decisions (`openai/gpt-6-luna-decisions`) through OpenRouter can also read images. List them under the node's `images:`: each entry is an image artifact reference (a name, `name:version` or an `artifact://` URI) or a template that resolves to one or to a list of them, such as `"{{inspect.output.created_artifact}}"`. PNG, JPEG and WebP are accepted, five per call and 20 MiB in total unless the `decision` block sets `max_images` (at most 128) or `max_image_bytes` (at most 64 MiB). Going over either cap, or an image over 8000 pixels on its longer side that also declares more than 40 megapixels, is `input_too_large`, which `on_provider_error: escalate` escalates. An entry that resolves to nothing is skipped, such as an omitted optional input, a node that completed without returning any output, or a node that the workflow pruned because its `when` was false or its branch was not taken. An entry that reads a node that failed, or a node skipped because an upstream node failed or a `when` or `switch` condition referenced an output field its node did not return, or the target of a `switch` case that could not be evaluated (even when the switch took another branch), fails the node even under `on_provider_error: escalate`. An entry that embeds a template in other text, such as `{{workflow.input.photo}}:2`, is skipped or fails the node as a whole by the same rules. A missing, non-image or unreadable artifact fails the node. So does an entry that reads a node that has not run and is not upstream of the decision node. List that node in `depends_on`. An entry that names an output field the node did not return fails the node too. Any other TypeSafe model reads only text and rejects a node with `images:`. The model reads the input as text followed by the images, so a question refers to an image in words, such as "the part in the photo". On TypeSafe's own API, any Jev image over 40 megapixels is `input_too_large`, even when neither side is over 8000 pixels.
+- Under the default `escalation_mode: reroute`, the escalate target's answer picks the route. An agent escalate target must declare a field named after `route_on` as a required `enum` of exactly the `route_on` options: without it the agent returns only text, and every escalated run fails. The routes wait for the escalate target without listing it.
+- Set `escalation_mode: handoff` when the escalate target finishes the work itself, such as answering the request or a human review: its reply is the result and no route runs.
+- A decision node takes no `retry_strategy`; the provider call already retries rate limits and overload.
+- A decision model comes from TypeSafe, OpenAI or Google (the Gemini Decisions API). All three take the same questions and give the same output. OpenAI can also refuse a question, and a Google safety filter can block a request. Either fails the whole call as `refused`, and `on_provider_error: escalate` escalates it like a transient failure.
+
 ### Map (Batch Processing)
 
 Process a list of items in parallel, collecting results.
@@ -358,7 +409,7 @@ Four things to know before relying on it:
 
 - **The path is `{{<node>.output.extracted_fields.<key>}}`**, not `{{<node>.output.<key>}}`. Every extraction is namespaced under that one key.
 - **Nothing is emitted unless the response takes the saved path.** The digest carrying `extracted_fields` is built only when a response is saved as an artifact, so a payload smaller than `mcp_tool_response_save_threshold_bytes` (default 2048) yields no extractions at all. Setting the threshold to `1` forces it for every non-empty response.
-- **Each extracted field is capped at 4096 bytes.** Beyond that the value is replaced with a `(value too large: N bytes …)` marker — and the node still succeeds, so the *downstream* node fails on a type error one step away from the cause. Keep extractions small: integerizing float coordinates roughly halves their cost, and `floor` on the top-left with `ceil` on the bottom-right keeps the integer box containing the float box, so no edge is clipped.
+- **Each extracted field is capped at 4096 bytes, strings included.** A field within the cap arrives whole; beyond it the value is replaced with a `(value too large: N bytes …)` marker — and the node still succeeds, so the *downstream* node fails on a type error one step away from the cause. Keep extractions small: integerizing float coordinates roughly halves their cost, and `floor` on the top-left with `ceil` on the bottom-right keeps the integer box containing the float box, so no edge is clipped.
 - **A whole-string `{{…}}` input preserves the native type**, so the downstream tool receives a real array rather than a stringified one. That is the Type Preservation rule below, and it is what makes this work at all.
 
 **Diagnosing a missing extraction.** Whatever went wrong upstream surfaces on the *downstream* node, and the shape it takes there names the cause — including one case that raises nothing at all:
@@ -368,7 +419,6 @@ Four things to know before relying on it:
 | `field "extracted_fields" not found` | no digest was built: either the response stayed below `mcp_tool_response_save_threshold_bytes`, or the upstream call failed in a way the tool reported as success (e.g. an MCP server 400 on a bad argument) |
 | `field "<key>" not found` — the *leaf* key, e.g. `boxes` | the digest exists but that field's JMESPath matched nothing or errored, so the key was left out |
 | a **type error** — the downstream tool got a string where it expected an array or object | the field is there, holding the `(value too large: N bytes …)` marker; the 4096-byte cap overflowed |
-| **no error at all**, but the value arrives truncated | the extraction resolved to a *string* over 256 bytes. Strings are cut in place with a `…(truncated)` suffix; the 4096-byte cap and its `(value too large)` marker apply only to arrays and objects. Nothing downstream can tell a shortened string from a short one — extract strings you intend to act on with care |
 
 The silent-server-failure case deserves dwelling on: an MCP tool can return `status: success` with `error_message: null` and still have failed at the server, emitting no extractions. The offending argument never appears anywhere in the error path.
 
@@ -378,7 +428,7 @@ The same class of surprise, one seam over. A tool node's `{{node.output.*}}` nam
 
 The pin is load-bearing inside a `map`. Its iterations, and any workflows they call, share one artifact session, so two iterations that write the same filename would otherwise each read back whichever wrote last. Pass `created_artifact` unchanged to a step that reads the file — built-in tools that read an artifact accept `name:version`. Where a step needs the filename itself, such as an output filename or deleting the artifact, use `created_artifact_name`.
 
-A tool that creates a file should still *also* return that filename in its structured data, and it is the only option for a multi-artifact call. **There is no conventional key for it, so do not guess** — `web_request` returns `filename` while `query_data_with_sql` returns `output_filename`. A tool's result keys are a separate namespace from its input parameter names, and the two often differ (`web_request` *takes* `output_artifact_filename` and *returns* `filename`). For a built-in, look the key up rather than inferring it: the built-in tools table (*Per-tool inputs and result fields* in the lookup table at the end of this guide) lists input parameters and result fields per tool, generated from the registry, for every built-in that declares them — a handful of registered built-ins are not in that table yet, so a miss there means read the tool's own description. For a tool that is not a built-in — MCP, OpenAPI, a toolset or a connector — the result keys are not declared anywhere you can read, so confirm them from the tool's own documentation or from one real run, and never infer them from the input side:
+A tool that creates a file should still *also* return that filename in its structured data, and it is the only option for a multi-artifact call. **There is no conventional key for it, so do not guess** — `web_request` returns `filename` while `query_data_with_sql` returns `output_filename`. A tool's result keys are a separate namespace from its input parameter names, and the two often differ (`web_request` *takes* `output_artifact_filename` and *returns* `filename`). For a built-in, look the key up rather than inferring it: the built-in tools table (*Per-tool inputs and result fields* in the lookup table at the end of this guide) lists input parameters and result fields per tool, generated from the registry, for every built-in a built agent can bind. A tool that runs in the Secure Tool Runtime lists its parameters but declares no result fields, and a few list no parameters either, so where a field is not declared there, read the tool's own description. For a tool that is not a built-in — MCP, OpenAPI, a toolset or a connector — the result keys are not declared anywhere you can read, so confirm them from the tool's own documentation or from one real run, and never infer them from the input side:
 
 ```yaml
 output_mapping:
@@ -395,7 +445,7 @@ One collision to know about: because `message` and `status` are only injected wh
 
 ### Define Schemas at Boundaries
 
-Use `input_schema` and `output_schema` to enforce data contracts:
+Use `input_schema` and `output_schema` to declare data contracts. Only `input_schema` is enforced at run time (see below):
 
 ```yaml
 input_schema:
@@ -420,6 +470,14 @@ output_schema:
         type: string
   required: ["sentiment"]
 ```
+
+### How `input_schema` Is Enforced
+
+The workflow checks every run's input against `input_schema` before any node runs. Input that does not satisfy it fails the run with `Input validation failed:` followed by every violated field (truncated if very long) and, when the schema lists its fields under `properties`, the required and optional fields to send, so a missing required field or a wrong type is reported at the door rather than surfacing later as an empty reference or a switch that took the wrong branch. A workflow with no `input_schema` is not checked, and neither is one whose `input_schema` is not a valid JSON Schema: the workflow logs a warning when it starts and runs unchecked, so confirm that a schema you wrote actually rejects bad input.
+
+A caller that can only send text still works. When the workflow declares an `input_schema` and the message text is a JSON object, that object is the workflow input, unless the schema also accepts `{"text": "<message>"}` and the object either fails the schema or names a field the schema does not declare under `properties`; then the message is read as `{"text": "<message>"}`, as it always was. Any other text is read as `{"text": "<message>"}` too. Whichever form is chosen is checked like any other input, so prose passes only when the schema accepts `{"text": "<message>"}`, for example when `text` is the only required field.
+
+A workflow's own `output_schema` is published to callers but is not checked against what the workflow returns.
 
 ### Schema Design Tips
 

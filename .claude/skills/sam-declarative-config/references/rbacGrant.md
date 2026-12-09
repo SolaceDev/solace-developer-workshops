@@ -31,7 +31,9 @@ Prefer `spec.users` on the role for a config-defined role — a grant file
 that targets one still applies but draws a plan-time advisory. Grants are
 managed when the manifest declares `rbacRoles` or `rbacGrants`; dropping a
 subject proposes a delete of that grant, gated behind `--prune` like every
-other delete.
+other delete. As with `spec.users` on a role, an entry that names a user who
+already holds the role under another subject re-records that grant in place
+(plan shows an update) rather than revoking it.
 
 
 ## Schema
@@ -47,6 +49,7 @@ Grants a role to a set of identities. Use this for a managed/in-DB role that has
 
 ```yaml
 kind: rbacGrant
+name: example_rbacGrant
 spec:
   roleName: ""
   users: []

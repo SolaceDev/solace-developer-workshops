@@ -3,15 +3,19 @@ published: true
 title: MCP Connectors via the CLI
 description: Configure an MCP connector as declarative YAML and apply it with the Agent Mesh CLI, so agents can invoke tools served by a remote Model Context Protocol server.
 sidebar_position: 2
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # MCP Connectors via the CLI
 
-An MCP connector lets agents discover and invoke tools served by a remote Model Context Protocol (MCP) server over Server-Sent Events (SSE) or Streamable HTTP. You define the connector as a declarative config resource and apply it with the Agent Mesh CLI, instead of using the Agent Mesh UI. To configure the same connector in the UI, and to read about the transports it supports and its authentication and tool-selection options in depth, see [MCP Connectors](./index.md).
+An MCP connector lets agents discover and invoke tools served by a remote Model Context Protocol (MCP) server over Server-Sent Events (SSE) or Streamable HTTP. You define the connector as a declarative config resource and apply it with the Solace Agent Mesh CLI, instead of using the Agent Mesh UI. To configure the same connector in the UI, and to read about the transports it supports and its authentication and tool-selection options in depth, see [MCP Connectors](./index.md).
 
 The following sections describe the YAML shape and the `sam config` command workflow.
 
 Agent Mesh supports remote MCP servers only. It does not support local MCP servers that communicate over stdio (standard input/output).
+
+This page covers the `remote` subtype. For more information about the `aws_context` subtype, which connects agents to AWS Context, see [Configuring the Connector with the CLI](./aws-context.md#configuring-the-connector-with-the-cli).
 
 :::note
 MCP connectors require outbound network access from your Agent Mesh deployment to reach the remote MCP server.

@@ -3,6 +3,8 @@ published: true
 title: WhatsApp Entrypoints (Early Access)
 description: Connect Agent Mesh to WhatsApp through the Meta WhatsApp Business Cloud API so users can drive agents from 1:1 WhatsApp chats.
 sidebar_position: 1
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # WhatsApp Entrypoints (Early Access)
@@ -28,7 +30,7 @@ The entrypoint supports the following features.
 | Feature | Behavior |
 |---|---|
 | 1:1 chats | Each person messages the business number directly, and the agent responds in the same chat. |
-| Sender identity | The entrypoint matches each sender to their Agent Mesh user through an identity provider claim, or runs every message as one system user. |
+| Sender identity | The entrypoint matches each sender to their Agent Mesh user through an identity provider claim, or runs every message as one service account. |
 | Agent routing | Messages go to the assigned agent. A sender can address a different agent with an `@` mention. |
 | Inbound media | Senders can send images, documents, audio, voice messages, and video of up to 25 MB, which the entrypoint passes to the agent as artifacts. You can decline inbound files instead. |
 | Outbound media | The agent can return images, documents, audio, and video in the file types and sizes that Meta accepts. |
@@ -47,7 +49,7 @@ Before you create a WhatsApp entrypoint, you need the following items:
 - A WhatsApp Business Account with a Cloud API phone number, and a Meta app for the WhatsApp Business Platform. Provisioning them requires access to a Meta business portfolio. In many organizations, a marketing or brand team administers the portfolio, so confirm who administers it before you begin.
 - An Agent Mesh host that Meta can reach over HTTPS, as described in the preceding Network Access note.
 - For the default sender identity mode, single sign-on (SSO) with an identity provider that issues each person's WhatsApp phone number as a claim. For more information, see [Identity Provider Lookup](./sender-identity.md#identity-provider-lookup).
-- For the System user mode, a system user that you declare with declarative config. For more information, see [System User](./sender-identity.md#system-user).
+- For **Service account** mode, an Agent Mesh service account that you declare with declarative config. For more information, see [Service Account](./sender-identity.md#service-account).
 
 You also collect the following values from Meta:
 
@@ -97,7 +99,7 @@ The following steps create and deploy a WhatsApp entrypoint called `Support Line
 
 6. Leave **Sender Identity** set to **Identity provider lookup** and **Identify Senders By** set to **Phone number**. Leave **Identity Provider Claim** empty, so that the entrypoint matches against `phone_number`. Optionally, name a **Contact Request Template**, as described in [Senders Whose Number WhatsApp Withholds](./sender-identity.md#senders-whose-number-whatsapp-withholds).
 
-   To serve anyone who messages the number instead, set **Sender Identity** to **System user**, and then select the system user in **Run As System User**. For more information about the two modes, see [Choosing How Senders Are Identified](./sender-identity.md#choosing-how-senders-are-identified).
+   To serve anyone who messages the number instead, set **Sender Identity** to **Service account**, and then select the Agent Mesh service account in **Run As Service Account**. For more information about the two modes, see [Choosing How Senders Are Identified](./sender-identity.md#choosing-how-senders-are-identified).
 
 7. Select **Create and Deploy**, and then select **Deploy** in the confirmation dialog. The deployment status changes to `deployed`, and the runtime status changes to `running` when the webhook endpoint is ready.
 
@@ -171,7 +173,7 @@ The entrypoint sends other text files, such as CSV and Markdown files, as plain 
 
 An agent can pause a task to ask the sender a question or to request an approval. The entrypoint shows up to three options with labels of up to 20 characters as reply buttons, and up to 10 options with labels of up to 24 characters as a list. It asks any other question as a numbered text prompt. While a question is open, the sender's next message answers it rather than starting a new request: the sender taps an option, or types the option's number or text. A question expires at the deadline that the agent sets, or after 10 minutes when the agent sets none, and the entrypoint then asks the sender to send the request again. Open questions survive an entrypoint restart.
 
-When a tool requires the sender's own credentials, the entrypoint sends an **Authorize** button. The sender completes the remote system's consent page in a browser, and the entrypoint confirms in the chat when the agent continues. A System user entrypoint cannot offer the button, so such a tool fails there unless a person authorized a delegated credential for the system user. For more information, see [Secure User-Delegated Tool Access](../../../administering/secure-user-delegated-access.md).
+When a tool requires the sender's own credentials, the entrypoint sends an **Authorize** button. The sender completes the remote system's consent page in a browser, and the entrypoint confirms in the chat when the agent continues. An entrypoint in **Service account** mode cannot offer the button, so such a tool fails there unless a person authorized a delegated credential for the service account. For more information, see [Secure User-Delegated Tool Access](../../../administering/secure-user-delegated-access.md).
 
 ### The 24-Hour Customer Service Window
 
@@ -214,7 +216,7 @@ If you reset the App Secret in Meta, update **App Secret** on the entrypoint and
 
 If you ran the experimental WhatsApp entrypoint in an earlier release, review the following changes after you upgrade:
 
-- An entrypoint without a system user now identifies every sender through your identity provider and refuses a sender that it cannot match. Earlier releases let an unmatched sender through with the deployment's default roles. To keep serving people who have no Agent Mesh account, switch the entrypoint to the System user mode. For more information, see [Identifying WhatsApp Senders](./sender-identity.md).
+- An entrypoint without a service account now identifies every sender through your identity provider and refuses a sender that it cannot match. Earlier releases let an unmatched sender through with the deployment's default roles. To keep serving people who have no Agent Mesh account, switch the entrypoint to **Service account** mode. For more information, see [Identifying WhatsApp Senders](./sender-identity.md).
 - The inbound sender allowlist settings, `allowed_senders` and `allowed_prefixes`, no longer restrict who reaches the entrypoint. The Platform service logs a warning when it deploys an entrypoint that still stores them. Save the entrypoint to clear them, and control access with the sender identity mode instead.
 - The size limit for inbound and outbound media dropped from 100 MB to 25 MB.
 - Tasks from a sender matched by phone number now run under the email address of the person's Agent Mesh account, instead of under a separate WhatsApp identity. A conversation that is in progress during the upgrade continues without its earlier context. This loss of context happens only once.
@@ -229,10 +231,10 @@ The WhatsApp entrypoint has the following limitations:
 - The 25 MB media limit is fixed for entrypoints that you manage from the Agent Mesh UI or with `sam config apply`.
 - Each sender has rate limits. A sender can send a burst of six messages, and then about 12 messages a minute, and can have up to three tasks in progress at a time. The entrypoint does not process a message beyond these limits, and it asks the sender to wait, at most once a minute.
 
-:::warning
-**One Replica Only**
+:::note
+**Replicas**
 
-Run the Entrypoint Executor that hosts a WhatsApp entrypoint as a single replica. The entrypoint keeps the following state in memory: the pacing of messages to each person, the per-sender rate limits, the record of which questions have been answered, and the details that it requires to route each reply. With a second replica, some replies never arrive, others may arrive twice, and one question may accept two answers. The entrypoint logs a warning about this requirement at every startup.
+Any replica of the Entrypoint Executor can receive a webhook from Meta. One replica at a time holds the entrypoint's inbound queue on the event broker: it processes each sender's messages in order, applies the per-sender limits, and sends every reply, so that replies to one person are not sent inside Meta's pacing. The event broker chooses that replica and moves the queue to another replica when it stops. More than one replica needs the gateway database (`session_service.database_url`), where every replica finds what it needs to reply to a task another replica started. A single replica behaves as before.
 :::
 
 ## Troubleshooting
@@ -268,7 +270,7 @@ Every sender receives a reply saying that the entrypoint is configured to route 
 
 To resolve this issue:
 
-- On the **Agent Management** page, check that the **Assigned Agent** is deployed. The Entrypoint Executor logs `configured default_agent_name not found in registry`, with the names of the agents it discovered.
+- On the **Agents** page (**Builder** > **Agents**), check that the **Assigned Agent** is deployed. The Entrypoint Executor logs `configured default_agent_name not found in registry`, with the names of the agents it discovered.
 - If you renamed the agent, update **Assigned Agent** on the entrypoint and select **Deploy Updates**.
 
 ### Replies Are Not Delivered
@@ -281,23 +283,17 @@ To resolve this issue, check the following items:
 - The access token has not expired. A temporary token from the **API Setup** panel expires within 24 hours, so replace it with a Meta system user access token.
 - The recipient is allowed. A Meta test number can message only the few recipient numbers on its allowlist, and publishing the app does not lift that restriction. To message any WhatsApp user, add a real business phone number to the WhatsApp Business Account, because you cannot convert a test number. For more information, see the Meta [Cloud API Get Started guide](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started).
 - The customer service window was open when the agent finished. When the sender's last message is more than 24 hours old, the entrypoint holds the reply until the sender writes again. For more information, see [The 24-Hour Customer Service Window](#the-24-hour-customer-service-window).
-- The Entrypoint Executor runs as a single replica. When the Entrypoint Executor logs `final response for unknown task`, a replica other than the one that received the message got the agent's reply and could not route it. For more information, see [Limitations](#limitations).
+- The task was still known when the agent replied. When the Entrypoint Executor logs `final response for unknown task`, the reply arrived for a task that the entrypoint no longer tracks, for example a task that was in progress during an upgrade and whose session was deleted before the agent replied.
 
 ### The Entrypoint Shows Degraded
 
-A deployed entrypoint shows the `degraded` runtime status, and new messages stop reaching agents. The entrypoint could not bind its inbound queue on the event broker at startup, or could not read the queue for more than 30 seconds while running. Until it recovers, it refuses webhooks, and Meta holds the messages and retries them for up to 7 days, so the entrypoint processes them after it recovers.
+A deployed entrypoint shows the `degraded` runtime status, and new messages stop reaching agents. The entrypoint could not bind its inbound queue on the event broker at startup, or could not read the queue for more than 30 seconds while running. Until it recovers, the affected replica refuses webhooks, and Meta holds the messages and retries them for up to 7 days, so the entrypoint processes them after it recovers.
 
 To resolve this issue:
 
 - Check the Entrypoint Executor logs for `whatsapp ingress consumer cannot receive`, or for `whatsapp ingress queue did not bind` at startup. The `error` field describes the event broker failure.
 - Check the Entrypoint Executor's connection to the event broker, and check that its event broker account can create and consume a durable queue.
 - Wait for recovery. The entrypoint returns to `running` without a redeploy, and logs `whatsapp ingress consumer recovered`, as soon as it can read the queue again.
-
-### Senders Receive Duplicate Replies
-
-Senders receive each reply twice, or one question accepts two different answers.
-
-To resolve this issue, scale the Entrypoint Executor that hosts the WhatsApp entrypoint to a single replica. For more information, see [Limitations](#limitations).
 
 ## Next Steps
 

@@ -3,6 +3,8 @@ published: true
 title: Search Connectors (Experimental)
 description: Configure Search connectors so agents can query Elasticsearch clusters or Amazon OpenSearch domains through natural language.
 sidebar_position: 1
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Search Connectors (Experimental)
@@ -23,7 +25,7 @@ Use an OpenSearch connector when your agents need to query an Amazon-managed Ope
 
 Before creating a Search connector, confirm the following:
 
-- You have a running Agent Mesh deployment. For setup instructions, see [Install and Deploy](../../../installing/index.md).
+- You have a running Solace Agent Mesh deployment. For setup instructions, see [Install and Deploy](../../../installing/index.md).
 - You have network access from the Agent Mesh deployment to your Elasticsearch cluster or OpenSearch domain endpoint.
 - For Elasticsearch: you have the host and port, or an Elastic Cloud ID, and optionally an API key or username and password.
 - For OpenSearch: you have the domain endpoint, AWS region, and either an AWS Access Key pair or an IAM role ARN with permissions to query the domain.
@@ -119,7 +121,20 @@ IAM Role Chaining is only supported when Agent Mesh runs on AWS infrastructure. 
 
 Each connector exposes one tool. Its name combines `opensearch_query` with a short unique suffix, for example `opensearch_query_a1b2c3d4`. It accepts the same index, query, operation, and limit parameters as the Elasticsearch tool. The Query DSL syntax is identical between the two connectors.
 
-OpenSearch Serverless collections use the `.aoss.amazonaws.com` endpoint suffix and the same SigV4 authentication mechanism. Ensure the IAM role or access key has `aoss:APIAccessAll` permission on the collection, or appropriate data access policies configured in the OpenSearch Serverless console.
+OpenSearch Serverless collections use the `.aoss.amazonaws.com` hostname suffix and the same SigV4 authentication mechanism. A Serverless collection checks access with an IAM policy and a data access policy, and the IAM role or user behind the connector must have both:
+
+- an IAM policy that allows `aoss:APIAccessAll` on the collection
+- a data access policy on the collection that includes the IAM role or user and grants `aoss:DescribeIndex` (schema introspection lists indexes and reads their mappings), `aoss:ReadDocument` (the `search` and `count` operations), and `aoss:WriteDocument` (the `index`, `update`, and `delete` operations)
+
+The collection's network policy must also allow access from the Agent Mesh deployment. For more information, see [Data access control for Amazon OpenSearch Serverless](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-data-access.html).
+
+Because OpenSearch Serverless supports only a subset of the OpenSearch API, the following operations have limits on Serverless collections:
+
+- The `delete` operation works only by document ID. Serverless collections don't support delete-by-query.
+- The `update` operation works only on search collections. Time series and vector search collections don't support updates.
+- The `index` operation with an `id` works only on search collections. On time series and vector search collections, omit `id` and let OpenSearch assign one.
+
+For the full list of supported operations, see [Supported operations and plugins in Amazon OpenSearch Serverless](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-genref.html).
 
 ## Validating the Connector
 
@@ -129,7 +144,8 @@ If the agent returns an error, check the following:
 
 - The Agent Mesh deployment has network access to the cluster endpoint.
 - The credentials have the necessary permissions.
-- For OpenSearch, the domain access policy permits requests from the IAM role or access key.
+- For a managed OpenSearch domain, the domain access policy permits requests from the IAM role or access key.
+- For OpenSearch Serverless, the IAM policy and data access policy permit requests from the IAM role or access key, and the network policy allows access from the Agent Mesh deployment.
 
 For detailed troubleshooting, see the [Troubleshooting](#troubleshooting) section below.
 
@@ -137,7 +153,7 @@ For detailed troubleshooting, see the [Troubleshooting](#troubleshooting) sectio
 
 ### Connection Fails at Startup
 
-**Symptom:** The agent logs a message such as `connection failed` or `dial tcp: connection refused`.
+**Symptom:** The agent reports an error such as `Connection failed` or `dial tcp: connection refused`. For OpenSearch, the network error follows `Schema introspection failed: list indices:` when the agent describes the cluster's indexes, or `query failed:` and the operation name (for example, `query failed: search:`) when a query runs.
 
 **Most likely cause:** The Agent Mesh deployment cannot reach the Elasticsearch or OpenSearch endpoint. A firewall, VPC setting, or incorrect hostname is blocking the connection.
 
@@ -157,7 +173,15 @@ For detailed troubleshooting, see the [Troubleshooting](#troubleshooting) sectio
 
 **Most likely cause:** The AWS credentials are incorrect, the configured region does not match the domain's region, or the IAM role or user does not have an access policy on the OpenSearch domain.
 
-**Solution:** Confirm the AWS region matches the domain's region exactly. Verify the IAM policy attached to the role or user includes an action covering `es:ESHttpGet` and `es:ESHttpPost` (or `es:*`) on the domain's ARN. For OpenSearch Serverless, confirm the data access policy is configured in the console.
+**Solution:** Confirm the AWS region matches the domain's region exactly. Verify the IAM policy attached to the role or user includes an action covering `es:ESHttpGet` and `es:ESHttpPost` (or `es:*`) on the domain's ARN. These permissions apply to managed OpenSearch domains. For a Serverless collection, see [OpenSearch Serverless Returns Forbidden](#opensearch-serverless-returns-forbidden).
+
+### OpenSearch Serverless Returns Forbidden
+
+**Symptom:** Requests to an OpenSearch Serverless collection fail with a `403 Forbidden` response.
+
+**Most likely cause:** The IAM role or user does not have the `aoss:APIAccessAll` IAM permission, the collection's data access policy does not include the role or user or lacks the permission for the operation, or the collection's network policy blocks access from the Agent Mesh deployment.
+
+**Solution:** Allow `aoss:APIAccessAll` on the collection in the IAM policy attached to the role or user. Add the role or user to a data access policy that grants `aoss:DescribeIndex` and `aoss:ReadDocument` on the collection's indexes, plus `aoss:WriteDocument` if the agent writes documents. Confirm the collection's network policy allows access from the Agent Mesh deployment. Data access policy changes can take a few minutes to apply.
 
 ### Schema Introspection Returns No Indices
 
@@ -165,7 +189,7 @@ For detailed troubleshooting, see the [Troubleshooting](#troubleshooting) sectio
 
 **Most likely cause:** The credentials do not have the `monitor` or `view_index_metadata` cluster privilege required for introspection, or the cluster has no indices.
 
-**Solution:** Grant the API key or IAM role the `monitor` cluster privilege so introspection can retrieve index mappings. If the cluster genuinely has no indices yet, create the target index before assigning the connector to an agent.
+**Solution:** Grant the API key or IAM role the `monitor` cluster privilege so introspection can retrieve index mappings. For OpenSearch Serverless, grant `aoss:DescribeIndex` in the data access policy instead. If the cluster has no indexes yet, create the target index before assigning the connector to an agent. If the agent reports `Schema introspection failed` followed by a network error, the cluster is unreachable. For more information, see [Connection Fails at Startup](#connection-fails-at-startup).
 
 ### Agent Queries Wrong Index
 
@@ -192,5 +216,5 @@ The Agent Mesh UI is one way to create a connector; the `sam` CLI is the other. 
 You have a Search connector configured and ready to assign to an agent. From here:
 
 - For an overview of connecting external systems, see [Configuring Connectors](../index.md).
-- To query a document database, see [Document Database Connectors (Experimental)](../document-db/index.md).
+- To query a document database, see [Document Database Connectors](../document-db/index.md).
 - To let agents traverse a graph database, see [Graph Database Connectors (Experimental)](../graph-db/index.md).

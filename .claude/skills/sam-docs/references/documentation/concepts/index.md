@@ -3,6 +3,8 @@ published: true
 title: Understanding Agent Mesh
 description: "The architecture narrative: the Entrypoint Executor, Agent-Workflow Executor, and Secure Tool Runtime split, the event broker mesh, the A2A protocol, request lifecycle, the configuration-or-code choice for tools, runtime services, and the Platform service."
 sidebar_position: 0
+type: explanation
+tags: [product:agent-mesh]
 ---
 
 # Understanding Agent Mesh
@@ -14,7 +16,7 @@ Software development experience is not required to understand the following sect
 If you are new to Agent Mesh, the following descriptions provide you working terminology to understand Agent Mesh.
 
 - [What Is an Agent?](./what-is-an-agent.md) — Agents are the language-model-driven workers that answer questions and complete tasks.
-- [What Is an Entrypoint?](./what-is-an-entrypoint.md) — Entrypoints are the doors into Agent Mesh: HTTP, Slack, Teams, email, Model Context Protocol (MCP), or the event mesh.
+- [What Is an Entrypoint?](./what-is-an-entrypoint.md) — Entrypoints are the doors into Agent Mesh: HTTP, Slack, Teams, Model Context Protocol (MCP), or the event mesh.
 - [What Are Workflows? (Early Access)](./what-are-workflows.md) — Workflows are typed directed acyclic graphs (DAGs) that coordinate agents and tools without needing an LLM for every step.
 - [What Are Tools?](./what-are-tools.md) — Tools are the individual capabilities an agent can call: search a database, call an API, generate a chart.
 - [What Are Skills?](./what-are-skills.md) — Skills are reusable bundles of instructions and tools an agent loads on demand.
@@ -34,6 +36,7 @@ The following contains information to help you build an understanding of where t
 
 - [Artifacts](./artifacts.md) — Versioned blob storage every agent and tool shares. The five backends, scoping rules, and how artifacts reach the LLM.
 - [Sessions](./sessions.md) — Conversation persistence, session keying per entrypoint type, and how history compaction keeps the context window bounded.
+- [Smart Context Management](./smart-context-management.md) — How large tool results, uploaded files, data-tool output, and earlier tool results stay out of the model's context, how the savings estimate counts them, and the settings that control the mechanisms you can configure.
 - [Toolsets](./toolsets.md) — How custom tool code is packaged as a Platform resource and attached to agents.
 - [Skills](./skills.md) — The agentskills.io-style bundle format. Progressive disclosure, the discovery lifecycle, and how skills relate to the Secure Tool Runtime and toolsets.
 - [Extending Agent Mesh: Configuration or Code](./configured-vs-built.md) — When to declare a tool in YAML and when to write it in Go. The split is meaningful for tools; everything else is YAML.

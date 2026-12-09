@@ -1,7 +1,10 @@
 ---
+published: true
 title: Prompts
 description: "Save, organize, and re-use prompts across conversations from the Agent Mesh UI."
 sidebar_position: 653
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Prompts
@@ -37,7 +40,7 @@ The prompt now appears in your Prompts list, ready to re-use.
 
 You can insert a saved prompt into a chat in two ways:
 
-- **From the prompt list.** Open **Prompts**, find the prompt you want, and select **Use**. The Agent Mesh UI opens a new chat with the prompt already in the message box.
+- **From the prompt list.** Open **Prompts**, find the prompt you want, and select **Use**. The Solace Agent Mesh UI opens a new chat with the prompt already in the message box.
 - **From the chat shortcut.** In any chat, type `/` in the message box to open the prompt picker. Start typing the prompt's name or its shortcut, and select the match. The Agent Mesh UI inserts the prompt text at the cursor, so you can edit it before sending.
 
 After the prompt text is in the message box, you can edit it inline: substitute placeholder values, add follow-up instructions, or trim parts you do not want to send this time.
@@ -49,8 +52,6 @@ To change an existing prompt, open it from the Prompts list and select **Edit**.
 ## Organizing Prompts
 
 Your Prompts list supports search by name and description, and filters by category. Use the **category** field to group related prompts, for example, one category for research prompts, another for report templates, another for project-specific standing rules.
-
-Each saved prompt keeps a version history. When you edit and save a prompt, the Agent Mesh UI records the previous version. Open the prompt's history to review earlier versions, compare them, or roll back to a previous version.
 
 ## Sharing Prompts
 

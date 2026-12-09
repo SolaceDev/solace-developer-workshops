@@ -2,7 +2,7 @@
 name: sam-deploy
 description: Use when deploying Solace Agent Mesh with Helm on Kubernetes — local (minikube/Kind/Colima) or cloud (EKS/GKE/AKS), including air-gapped installs; for shared/team use OR a solo user who specifically wants Helm/Kubernetes (the Helm quickstart is a valid single-node local evaluation); choosing chart values (broker, persistence, images, LLM, OIDC/RBAC, ingress); promoting a local/desktop instance to a cluster. Not for a solo trial via the desktop app (sam-install-run), authoring agents/config content (sam-author-agent / sam-declarative-config), or diagnosing an already-broken deployment (sam-troubleshoot / sam-operate).
 metadata:
-  version: main-v2.381.3
+  version: 2.660.0
 ---
 
 # sam-deploy

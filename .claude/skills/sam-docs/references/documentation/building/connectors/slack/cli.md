@@ -3,11 +3,13 @@ published: true
 title: Slack Connectors via the CLI
 description: Configure a Slack connector as declarative YAML and apply it with the Agent Mesh CLI, so agents can send and update messages in Slack channels.
 sidebar_position: 2
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Slack Connectors via the CLI
 
-A Slack connector lets agents send messages to Slack channels and update messages they have already posted, authenticating to a workspace with a Bot User OAuth Token. You define the connector as a declarative config resource and apply it with the Agent Mesh CLI, instead of using the Agent Mesh UI. To configure the same connector in the UI, and to read about the Slack app setup, the required bot scopes, and the tools the connector provides, see [Slack Connectors](./index.md).
+A Slack connector lets agents send messages to Slack channels and update messages they have already posted, authenticating to a workspace with a Bot User OAuth Token. You define the connector as a declarative config resource and apply it with the Solace Agent Mesh CLI, instead of using the Agent Mesh UI. To configure the same connector in the UI, and to read about the Slack app setup, the required bot scopes, and the tools the connector provides, see [Slack Connectors](./index.md).
 
 The following sections describe the YAML shape and the `sam config` command workflow.
 

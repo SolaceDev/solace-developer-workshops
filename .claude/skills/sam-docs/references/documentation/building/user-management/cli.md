@@ -1,15 +1,17 @@
 ---
 published: true
 title: Managing Users and Roles with the CLI
-description: Define roles, grants, claim mappings, system users, and default roles as declarative-config YAML and apply them into Agent Mesh with sam config.
+description: Define roles, grants, claim mappings, service accounts, and default roles as declarative-config YAML and apply them into Agent Mesh with sam config.
 sidebar_position: 2
+type: howtoguide
+tags: [product:agent-mesh]
 ---
 
 # Managing Users and Roles with the CLI
 
-To manage access from the Agent Mesh UI and to understand how roles, scopes, and claim mappings fit together, see [Managing Users and Roles](./index.md). This page covers authoring the same resources as version-controllable YAML, called *declarative config*: the YAML specific to the role-based access control (RBAC) kinds. For the `sam config plan`, `apply`, and `pull` workflow that applies to every kind, see [Managing Configuration as Code (Early Access)](../declarative-config/index.md).
+To manage access from the Solace Agent Mesh UI and to understand how roles, scopes, and claim mappings fit together, see [Managing Users and Roles](./index.md). This page covers authoring the same resources as version-controllable YAML, called *declarative config*: the YAML specific to the role-based access control (RBAC) kinds. For the `sam config plan`, `apply`, and `pull` workflow that applies to every kind, see [Managing Configuration as Code](../declarative-config/index.md).
 
-Authoring access as code suits GitOps and automation, and it does two things the Agent Mesh UI cannot. It grants permissions beyond agent and workflow access, such as building agents or managing entrypoints, and it is the only way to create a system user.
+Authoring access as code suits GitOps and automation, and it does two things the Agent Mesh UI cannot. It grants permissions beyond agent and workflow access, such as building agents or managing entrypoints, and it is the only way to create a service account.
 
 ## Before You Start
 
@@ -35,7 +37,7 @@ The following manifest declares one resource of each access-control kind. Each e
 # manifest.yaml
 kind: manifest
 name: access
-description: Roles, grants, claim mappings, and system users.
+description: Roles, grants, claim mappings, and service accounts.
 target:
   url: http://127.0.0.1:8800
 resources:
@@ -46,7 +48,7 @@ resources:
     - platform-admins
   rbacClaimMappings:
     - research-group
-  systemUsers:
+  serviceAccounts:
     - orders-bot
 ```
 
@@ -143,13 +145,13 @@ Agent Mesh identifies a mapping by `spec.oidcProvider` and `spec.claimValue` tog
 Set `spec.oidcProvider` to the provider name that appears in your sign-in tokens, which is the key of the provider catalog entry your deployment authenticates against. The values `enterprise` and `generic` are usually internal placeholders rather than real provider names, and a mapping stored under one never matches a token. Agent Mesh rejects a placeholder with HTTP 422, and the error names the provider to use instead. On a deployment with no configured provider there is nothing to compare against, so Agent Mesh saves the mapping and it grants no roles.
 :::
 
-## Write the System Users
+## Write the Service Accounts
 
-A system user is the only access-control resource the Agent Mesh UI cannot create, because that page shows system users without allowing you to add or change them.
+A service account is the only access-control resource the Agent Mesh UI cannot create, because that page shows service accounts without allowing you to add or change them.
 
 ```yaml
-# rbac/system-users/orders-bot.yaml
-kind: systemUser
+# rbac/service-accounts/orders-bot.yaml
+kind: serviceAccount
 name: orders-bot
 spec:
   displayName: Orders webhook
@@ -157,9 +159,9 @@ spec:
     - research-users
 ```
 
-The `spec.roleNames` field is required and cannot be empty, so a system user always holds at least one role. Agent Mesh derives its subject as `system:<name>`.
+The `spec.roleNames` field is required and cannot be empty, so a service account always holds at least one role. Agent Mesh derives its subject as `system:<name>`.
 
-The file is the whole role set rather than an addition to it. For the full model, including which entrypoints run as a system user (webhook, event mesh, and unauthenticated MCP entrypoints, plus Slack and Teams requests in shared channels) and how removing a role revokes it, see [Machine Entrypoints and System Users](../../administering/enabling-rbac.md#machine-entrypoints-and-system-users).
+The file is the whole role set rather than an addition to it. For the full model, including which entrypoints run as a service account (webhook, event mesh, and unauthenticated MCP entrypoints, plus Slack, Teams, and Google Chat requests in shared channels, spaces, and group chats) and how removing a role revokes it, see [Machine Entrypoints and Service Accounts](../../administering/enabling-rbac.md#machine-entrypoints-and-service-accounts).
 
 ## Set the Default Roles
 
@@ -198,7 +200,7 @@ Then apply:
 sam config apply
 ```
 
-Deletes are the exception. An ordinary apply skips them, so removing a role, a grant, a claim mapping, or a system user takes effect only under `--prune`. For the full diff and delete semantics, see [Planning and Applying Changes](../declarative-config/planning-and-applying.md).
+Deletes are the exception. An ordinary apply skips them, so removing a role, a grant, a claim mapping, or a service account takes effect only under `--prune`. For the full diff and delete semantics, see [Planning and Applying Changes](../declarative-config/planning-and-applying.md).
 
 To confirm the result, run `sam config plan` again. After the apply succeeds, the plan reports your creates and updates as unchanged. Any delete stays in the plan until you apply with `--prune`.
 
@@ -218,6 +220,6 @@ We recommend picking one surface per role and staying with it. Author roles that
 
 You manage access as code. Most readers next want to put it to work:
 
-- To set the system user a webhook or event-mesh entrypoint runs as, see [Configuring Entrypoints](../entrypoints/index.md).
+- To set the service account a webhook or event-mesh entrypoint runs as, see [Configuring Entrypoints](../entrypoints/index.md).
 - For every kind's directory and diff key, see [Configuration Kinds](../declarative-config/configuration-kinds.md).
 - For the scope grammar and the full scope catalog, see [RBAC Reference](../../reference/rbac-reference.md).
