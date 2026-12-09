@@ -20,8 +20,6 @@ The `sam` CLI is the primary developer interface for Solace Agent Mesh. It handl
 
 ## Table of Contents
 
-- [Key Capabilities](#key-capabilities)
-- [Benefits](#benefits)
 - [Declarative SAM](#declarative-sam)
   - [The config repository](#the-config-repository)
   - [The manifest](#the-manifest)
@@ -31,26 +29,6 @@ The `sam` CLI is the primary developer interface for Solace Agent Mesh. It handl
   - [Toolsets in a config repository](#toolsets-in-a-config-repository)
   - [AI-Assisted Authoring](#ai-assisted-authoring)
 - [How this workshop uses declarative configuration](#how-this-workshop-uses-declarative-configuration)
-
----
-
-## Key Capabilities
-
-**Authentication management:** `sam auth` handles OAuth 2.0 login flows with token caching. Developers stay logged in across sessions, while CI pipelines use environment variable tokens without any manifest changes.
-
-**Declarative configuration:** `sam config` is the heart of production-grade deployments. It lets you describe your entire platform configuration as YAML files in a repository, then reconcile the running platform to match.
-
-**Toolset and skill packaging:** `sam toolset` and `sam skill` scaffold, build, and package custom tool packages and knowledge bundles.
-
-**Tasks and evaluations:** `sam task send` sends a task to a running agent from the terminal, and `sam eval run` runs an evaluation experiment against an agent.
-
-**AI-assisted authoring:** `sam ai-assistance skill install` writes schema-aware skills into your AI coding assistant (Claude Code, GitHub Copilot, and others), so it can generate valid Agent Mesh YAML without guessing field names.
-
-**Diagnostics:** `sam doctor` checks your setup (LLM endpoint and key, ports, runtime) before you start, and `sam api` lets you call the platform's REST API directly.
-
-## Benefits
-
-The CLI is designed to make Agent Mesh deployments reproducible, auditable, and safe. Config lives in plain YAML files that are reviewed as diffs before any change lands. Secrets never appear in files, only as `${VAR}` placeholders that resolve from environment variables at apply time. The same commands work against a local instance and a production cluster: you only point them at a different target.
 
 ---
 
