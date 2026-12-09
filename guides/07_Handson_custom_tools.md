@@ -61,6 +61,8 @@ resources:
 
 ### Step 2: Plan the change
 
+Open a new terminal window 
+
 From the root of the repository, run:
 
 ```bash
