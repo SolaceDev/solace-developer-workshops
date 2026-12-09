@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Agentic AI Builds on Your Integrations</title>
+<link rel="stylesheet" href="slides.css">
+<style>
+  .ce-title {
+    position: absolute; top: 9%; left: 5%; z-index: 4;
+    font-size: clamp(1.6rem, 3vw, 2.7rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  .ce-title .hl { color: var(--green); }
+  .ce-title-rule {
+    margin-top: 12px; width: 60%; height: 3px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--green-bright), var(--green));
+  }
+
+  .takeaway {
+    position: absolute; top: 7.5%; right: 4%; z-index: 4;
+    max-width: 36%;
+    padding: 1em 1.6em;
+    border-radius: 999px;
+    background: var(--grad-green);
+    color: var(--dark-blue);
+    font-weight: 800;
+    font-size: clamp(0.85rem, 1.45vw, 1.25rem);
+    line-height: 1.25;
+    text-align: center;
+    box-shadow: 0 0 50px rgba(0,200,149,0.35);
+  }
+
+  svg.ce {
+    position: absolute;
+    left: 3%; right: 3%; top: 20%; bottom: 2%;
+    width: 94%; height: 78%;
+    z-index: 2;
+    overflow: visible;
+  }
+
+  /* SVG text */
+  .lbl   { font-family: 'Figtree', sans-serif; font-size: 17px; font-weight: 700; fill: #fff; text-anchor: middle; }
+  .mono  { font-family: 'Space Mono', monospace; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; fill: var(--green); text-anchor: middle; }
+  .sub   { font-family: 'Figtree', sans-serif; font-size: 13px; font-weight: 600; fill: rgba(255,255,255,0.6); text-anchor: middle; }
+  .dark  { fill: var(--dark-blue); }
+  .legend text { font-family: 'Figtree', sans-serif; font-size: 13px; font-weight: 600; fill: rgba(255,255,255,0.65); }
+
+  /* Layers fade in as the story builds */
+  .layer-off { opacity: 0; pointer-events: none; }
+  .fade { transition: opacity 0.8s ease; }
+
+  /* Pulses */
+  @keyframes pulse { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
+  .pulse { animation: pulse 0.45s ease; transform-box: fill-box; transform-origin: center; }
+  .wf-node { fill: #093B5F; stroke: #ABFF88; stroke-width: 2; transition: fill 0.2s; }
+  .wf-node.lit { fill: #ABFF88; }
+
+  /* Step reveal for the HTML takeaway */
+  .step { opacity: 0; transform: translateY(12px); }
+  .step.in { opacity: 1; transform: none; transition: opacity 0.6s ease, transform 0.6s ease; }
+</style>
+<link rel="icon" type="image/png" href="favicon.png">
+</head>
+<body>
+<div class="stage"><div class="slide">
+  <div class="bg-mesh"></div>
+  <div class="glow glow-green" style="top:40%;left:30%;width:40%;height:35%;opacity:0.1;"></div>
+
+  <div class="brand-bar"><span class="overline">The Solace Platform</span></div>
+  <div class="slide-num"></div>
+
+  <div class="ce-title reveal">
+    Agentic AI builds on<br>your <span class="hl">integrations</span>
+    <div class="ce-title-rule"></div>
+  </div>
+
+  <div class="takeaway step" id="takeaway">
+    Agentic AI runs on the same event mesh as the rest of your business.
+  </div>
+
+  <svg class="ce" viewBox="0 0 1600 784" preserveAspectRatio="xMidYMid meet">
+    <defs>
+      <linearGradient id="gGreen" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#ABFF88"/><stop offset="1" stop-color="#00C895"/>
+      </linearGradient>
+      <linearGradient id="gStub" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#FCA829" stop-opacity="0.6"/><stop offset="1" stop-color="#FCA829" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="gStubUp" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0" stop-color="#FCA829" stop-opacity="0.6"/><stop offset="1" stop-color="#FCA829" stop-opacity="0"/>
+      </linearGradient>
+
+      <!-- icons, 24x24, stroked -->
+      <g id="i-crm"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></g>
+      <g id="i-erp"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></g>
+      <g id="i-pay"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></g>
+      <g id="i-mobile"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></g>
+      <g id="i-cloud"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></g>
+      <g id="i-iot"><rect x="7" y="7" width="10" height="10"/><path d="M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/></g>
+      <g id="i-db"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></g>
+      <g id="i-main"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M8 7h8M8 11h8M8 15h8"/></g>
+      <g id="i-truck"><path d="M2 7h11v9H2zM13 10h4l3 3v3h-7z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></g>
+      <g id="i-chart"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></g>
+    </defs>
+
+    <!-- connectors: silo stubs and full mesh connectors (built by script) -->
+    <g id="stubs" class="fade"></g>
+    <g id="conns" class="fade layer-off"></g>
+    <g id="agentConns" class="fade layer-off"></g>
+
+    <!-- event mesh band -->
+    <g id="mesh" class="fade layer-off">
+      <rect x="70" y="378" width="1460" height="44" rx="22" fill="rgba(0,200,149,0.07)" stroke="rgba(0,200,149,0.55)" stroke-width="1.5"/>
+      <line x1="92" y1="392" x2="1508" y2="392" stroke="rgba(0,200,149,0.18)" stroke-dasharray="3 6"/>
+      <line x1="92" y1="408" x2="1508" y2="408" stroke="rgba(0,200,149,0.18)" stroke-dasharray="3 6"/>
+      <text class="mono" x="255" y="458">EVENT MESH</text>
+      <text class="sub" x="255" y="478">Connect everything</text>
+    </g>
+
+    <!-- particles render here, under stream processing so events pass "through" it -->
+    <g id="particles"></g>
+
+    <!-- stream processing -->
+    <g id="sp" class="fade layer-off">
+      <g id="spBody">
+        <rect x="685" y="368" width="230" height="64" rx="32" fill="url(#gGreen)"/>
+        <text class="lbl dark" x="800" y="397">Stream Processing</text>
+        <text class="sub dark" x="800" y="417" style="fill:#093B5F;">Liberate real-time data</text>
+      </g>
+    </g>
+
+    <!-- systems (built by script) -->
+    <g id="systems"></g>
+
+    <!-- agentic AI: agents are built by script -->
+    <g id="agentic" class="fade layer-off">
+      <rect x="880" y="548" width="682" height="184" rx="28" fill="rgba(171,255,136,0.05)" stroke="rgba(171,255,136,0.45)" stroke-dasharray="5 6"/>
+
+      <g id="agents"></g>
+      <text class="lbl" x="1117" y="718">AI Agents</text>
+
+      <g id="wfBody">
+        <rect x="1395" y="585" width="135" height="64" rx="14" fill="#093B5F" stroke="url(#gGreen)" stroke-width="2"/>
+        <path d="M1418 617 L1462 600 M1418 617 L1462 634 M1462 600 L1506 617 M1462 634 L1506 617" stroke="rgba(171,255,136,0.6)" stroke-width="2" fill="none"/>
+        <circle class="wf-node" id="wf1" cx="1418" cy="617" r="8"/>
+        <circle class="wf-node" id="wf2" cx="1462" cy="600" r="8"/>
+        <circle class="wf-node" id="wf3" cx="1462" cy="634" r="8"/>
+        <circle class="wf-node" id="wf4" cx="1506" cy="617" r="8"/>
+      </g>
+      <text class="lbl" x="1462" y="718">Agentic Workflows</text>
+
+      <text class="mono" x="1210" y="760" style="fill:#ABFF88;">AGENTIC AI</text>
+      <text class="sub" x="1210" y="780">Operate in real-time</text>
+    </g>
+
+    <!-- legend -->
+    <g class="legend" transform="translate(70 762)">
+      <g><circle cx="0" cy="-4" r="5" fill="#FCA829"/><text x="12" y="0">Raw event</text></g>
+      <g id="legEnriched" class="fade layer-off"><circle cx="130" cy="-4" r="5" fill="#00C895"/><text x="142" y="0">Enriched in stream</text></g>
+      <g id="legAgent" class="fade layer-off"><circle cx="300" cy="-4" r="5" fill="#C2F7FF"/><text x="312" y="0">Agent action</text></g>
+    </g>
+  </svg>
+</div></div>
+<a class="nav-prev" title="Previous slide">‹</a>
+<a class="nav-next" title="Next slide">›</a>
+<script src="deck.js"></script>
+<script src="slides.js"></script>
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var MESH_Y = 400, LANE_R = 392, LANE_L = 408, SP_X = 800;
+  var COLORS = { raw: '#FCA829', enriched: '#00C895', action: '#C2F7FF' };
+
+  var systems = [
+    { label: 'CRM',            icon: 'i-crm',    x: 160,  top: true },
+    { label: 'ERP',            icon: 'i-erp',    x: 390,  top: true },
+    { label: 'Payments',       icon: 'i-pay',    x: 620,  top: true },
+    { label: 'Mobile Apps',    icon: 'i-mobile', x: 980,  top: true },
+    { label: 'SaaS',           icon: 'i-cloud',  x: 1210, top: true },
+    { label: 'IoT & Devices',  icon: 'i-iot',    x: 1440, top: true },
+    { label: 'Data Warehouse', icon: 'i-db',     x: 160,  top: false },
+    { label: 'Mainframe',      icon: 'i-main',   x: 350,  top: false },
+    { label: 'Logistics',      icon: 'i-truck',  x: 540,  top: false },
+    { label: 'Reporting',      icon: 'i-chart',  x: 730,  top: false },
+  ];
+  var R = 40, TOP_Y = 150, BOT_Y = 640;
+  systems.forEach(function (s) {
+    s.y = s.top ? TOP_Y : BOT_Y;
+    s.edge = s.top ? s.y + R : s.y - R;
+  });
+  // Agents built with different frameworks, all on the same mesh.
+  var agents = [
+    { framework: 'LangChain',   x: 945 },
+    { framework: 'AWS Strands', x: 1060 },
+    { framework: 'CrewAI',      x: 1175 },
+    { framework: 'Microsoft',   x: 1290 },
+  ];
+  var AGENT_Y = 610, AGENT_R = 28;
+  agents.forEach(function (a) { a.edge = AGENT_Y - AGENT_R; a.kind = 'agent'; });
+  var workflow = { x: 1462, edge: 585, kind: 'wf' };
+
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // ---- build systems, stubs and connectors
+  var gSys = document.getElementById('systems');
+  var gStubs = document.getElementById('stubs');
+  var gConns = document.getElementById('conns');
+  systems.forEach(function (s) {
+    var g = el('g', {}, gSys);
+    el('circle', { cx: s.x, cy: s.y, r: R, fill: '#093B5F', stroke: 'rgba(0,200,149,0.5)', 'stroke-width': 1.5 }, g);
+    var icon = el('use', { href: '#' + s.icon, transform: 'translate(' + (s.x - 18) + ' ' + (s.y - 18) + ') scale(1.5)',
+      fill: 'none', stroke: '#C2F7FF', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
+    var t = el('text', { class: 'lbl', x: s.x, y: s.top ? s.y - R - 16 : s.y + R + 28 }, g);
+    t.textContent = s.label;
+    s.node = g;
+
+    var stubEnd = s.top ? s.edge + 90 : s.edge - 90;
+    el('rect', { x: s.x - 1.5, y: Math.min(s.edge, stubEnd), width: 3, height: 90,
+      fill: 'url(#' + (s.top ? 'gStub' : 'gStubUp') + ')' }, gStubs);
+    el('line', { x1: s.x, y1: s.edge, x2: s.x, y2: MESH_Y, stroke: 'rgba(0,200,149,0.35)', 'stroke-width': 1.5, 'stroke-dasharray': '4 5' }, gConns);
+  });
+  var gAgents = document.getElementById('agents');
+  agents.forEach(function (a) {
+    var g = el('g', {}, gAgents);
+    el('circle', { cx: a.x, cy: AGENT_Y, r: AGENT_R, fill: 'url(#gGreen)' }, g);
+    var sx = a.x, sy = AGENT_Y;
+    el('path', { d: 'M' + sx + ' ' + (sy - 16) + ' Q' + (sx + 2) + ' ' + (sy - 2) + ' ' + (sx + 15) + ' ' + sy +
+      ' Q' + (sx + 2) + ' ' + (sy + 2) + ' ' + sx + ' ' + (sy + 16) + ' Q' + (sx - 2) + ' ' + (sy + 2) + ' ' + (sx - 15) + ' ' + sy +
+      ' Q' + (sx - 2) + ' ' + (sy - 2) + ' ' + sx + ' ' + (sy - 16) + ' Z', fill: '#03213B' }, g);
+    a.node = g;
+    // framework badge
+    el('rect', { x: a.x - 52, y: AGENT_Y + 40, width: 104, height: 26, rx: 13,
+      fill: 'rgba(3,33,59,0.85)', stroke: 'rgba(171,255,136,0.5)' }, gAgents);
+    var t = el('text', { class: 'sub', x: a.x, y: AGENT_Y + 58, style: 'fill:#fff;font-size:12.5px;' }, gAgents);
+    t.textContent = a.framework;
+  });
+
+  var gAgentConns = document.getElementById('agentConns');
+  agents.concat([workflow]).forEach(function (a) {
+    el('line', { x1: a.x, y1: a.edge, x2: a.x, y2: MESH_Y, stroke: 'rgba(171,255,136,0.4)', 'stroke-width': 1.5, 'stroke-dasharray': '4 5' }, gAgentConns);
+  });
+
+  // ---- state
+  var state = { mesh: false, sp: false, agents: false };
+  var particles = [];
+  var gPart = document.getElementById('particles');
+
+  function pulse(node) {
+    node.classList.remove('pulse');
+    void node.getBBox();
+    node.classList.add('pulse');
+  }
+
+  function makeParticle(pts, color, kind, dst) {
+    var g = el('g', {}, gPart);
+    var halo = el('circle', { r: 9, fill: color, opacity: 0.25 }, g);
+    var core = el('circle', { r: 4, fill: color }, g);
+    var lens = [], total = 0;
+    for (var i = 1; i < pts.length; i++) {
+      var d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      lens.push(d); total += d;
+    }
+    particles.push({ g: g, halo: halo, core: core, pts: pts, lens: lens, total: total, d: 0,
+      speed: 230 + Math.random() * 80, kind: kind, dst: dst, prevX: pts[0][0], fadeOut: !dst });
+  }
+
+  function setColor(p, c) { p.halo.setAttribute('fill', c); p.core.setAttribute('fill', c); }
+
+  function route(src, dst) {
+    var lane = dst.x >= src.x ? LANE_R : LANE_L;
+    return [[src.x, src.edge], [src.x, lane], [dst.x, lane], [dst.x, dst.edge]];
+  }
+
+  function pick(arr, not) {
+    var c;
+    do { c = arr[Math.floor(Math.random() * arr.length)]; } while (c === not);
+    return c;
+  }
+
+  function spawn() {
+    var src = pick(systems);
+    if (!state.mesh) {
+      // Silo: the event leaves the system and goes nowhere.
+      var end = src.top ? src.edge + 90 : src.edge - 90;
+      makeParticle([[src.x, src.edge], [src.x, end]], COLORS.raw, 'raw', null);
+      return;
+    }
+    var dst;
+    if (state.agents && Math.random() < 0.4) dst = Math.random() < 0.7 ? pick(agents) : workflow;
+    else dst = pick(systems, src);
+    makeParticle(route(src, dst), COLORS.raw, 'raw', dst);
+  }
+
+  function emitFrom(origin) {
+    if (!state.agents) return;
+    var dst = pick(systems);
+    makeParticle(route(origin, dst), COLORS.action, 'action', dst);
+  }
+
+  var wfNodes = ['wf1', 'wf2', 'wf3', 'wf4'].map(function (id) { return document.getElementById(id); });
+  function runWorkflow() {
+    var seq = [[0], [1, 2], [3]];
+    seq.forEach(function (ids, i) {
+      setTimeout(function () {
+        ids.forEach(function (j) { wfNodes[j].classList.add('lit'); });
+        setTimeout(function () { ids.forEach(function (j) { wfNodes[j].classList.remove('lit'); }); }, 380);
+      }, i * 220);
+    });
+  }
+
+  function arrive(p) {
+    if (!p.dst) return;
+    if (p.dst.kind === 'agent') {
+      var a = p.dst;
+      pulse(a.node);
+      setTimeout(function () { emitFrom(a); }, 350);
+    } else if (p.dst === workflow) {
+      runWorkflow();
+      setTimeout(function () { emitFrom(workflow); }, 750);
+    } else if (p.dst.node) {
+      pulse(p.dst.node);
+    }
+  }
+
+  // ---- loop
+  var last = performance.now(), acc = 0;
+  function tick(now) {
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    acc += dt;
+    var interval = state.mesh ? 0.13 : 0.22;
+    while (acc > interval) { acc -= interval; spawn(); }
+
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.d += p.speed * dt;
+      if (p.d >= p.total) {
+        arrive(p);
+        gPart.removeChild(p.g);
+        particles.splice(i, 1);
+        continue;
+      }
+      var d = p.d, seg = 0;
+      while (d > p.lens[seg]) { d -= p.lens[seg]; seg++; }
+      var a = p.pts[seg], b = p.pts[seg + 1], t = p.lens[seg] ? d / p.lens[seg] : 0;
+      var x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
+
+      if (state.sp && p.kind === 'raw' && seg === 1 && (p.prevX - SP_X) * (x - SP_X) <= 0 && p.prevX !== x) {
+        p.kind = 'enriched';
+        setColor(p, COLORS.enriched);
+      }
+      p.prevX = x;
+
+      p.g.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')');
+      if (p.fadeOut) p.g.setAttribute('opacity', (1 - p.d / p.total).toFixed(2));
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // ---- steps: mesh, stream processing, agentic AI, takeaway
+  function show(id) { document.getElementById(id).classList.remove('layer-off'); }
+  var steps = [
+    function () { state.mesh = true; show('mesh'); show('conns'); document.getElementById('stubs').classList.add('layer-off'); },
+    function () { state.sp = true; show('sp'); show('legEnriched'); },
+    function () { state.agents = true; show('agentic'); show('agentConns'); show('legAgent'); },
+    function () { document.getElementById('takeaway').classList.add('in'); },
+  ];
+  var shown = 0;
+  window.advanceStep = function () {
+    if (shown >= steps.length) return false;
+    steps[shown++]();
+    return true;
+  };
+})();
+</script>
+</body>
+</html>

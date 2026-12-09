@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>The Solace Platform</title>
+<link rel="stylesheet" href="slides.css">
+<style>
+  .platform-title {
+    font-size: clamp(1.8rem, 3.4vw, 3rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  .platform-title .hl { color: var(--green); }
+  .title-rule {
+    margin-top: 14px;
+    width: 38%; height: 3px;
+    background: linear-gradient(90deg, var(--green-bright), var(--green));
+    border-radius: 2px;
+  }
+
+  .platform {
+    margin-top: 4.5%;
+    display: flex;
+    gap: 2.2%;
+    align-items: stretch;
+  }
+  .layers {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3.5%;
+  }
+
+  .layer {
+    display: grid;
+    grid-template-columns: 13% 27% 21% 1fr;
+    align-items: center;
+    gap: 2.5%;
+    padding: 2.4% 3%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(255,255,255,0.08), rgba(0,200,149,0.10));
+    border: 1px solid rgba(0,200,149,0.28);
+  }
+  .layer-icon svg { width: 100%; height: auto; display: block; }
+  .layer-name {
+    font-size: clamp(1.1rem, 2.1vw, 1.85rem);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+  }
+  .pill {
+    text-align: center;
+    padding: 0.9em 0.6em;
+    border-radius: 999px;
+    background: var(--grad-green);
+    color: var(--dark-blue);
+    font-weight: 700;
+    font-size: clamp(0.72rem, 1.15vw, 1rem);
+    line-height: 1.2;
+  }
+  .points { list-style: none; }
+  .points li {
+    font-size: clamp(0.72rem, 1.1vw, 0.98rem);
+    font-weight: 600;
+    padding: 0.42em 0;
+    border-bottom: 1px solid rgba(255,255,255,0.18);
+  }
+  .points li:last-child { border-bottom: none; }
+
+  .access {
+    flex: 0 0 23%;
+    border-radius: 32px;
+    background: linear-gradient(180deg, #C8FF96 0%, #ABFF88 40%, #00C895 100%);
+    color: var(--dark-blue);
+    padding: 7% 7%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    box-shadow: 0 0 60px rgba(0,200,149,0.25);
+  }
+  .access-title {
+    font-size: clamp(1.25rem, 2.3vw, 2.05rem);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+  }
+  .access-pill {
+    margin: 9% 0 10%;
+    padding: 0.9em 1.6em;
+    border-radius: 999px;
+    background: var(--dark-blue);
+    color: var(--white);
+    font-weight: 700;
+    font-size: clamp(0.72rem, 1.15vw, 1rem);
+  }
+  .access .points { width: 100%; text-align: left; }
+  .access .points li { border-bottom-color: rgba(3,33,59,0.25); color: var(--deep-blue); }
+
+  /* Build the stack bottom-up: event mesh, stream processing, agentic AI, then access. */
+  .step { opacity: 0; transform: translateY(16px); }
+  .step.in { opacity: 1; transform: none; transition: opacity 0.5s ease, transform 0.5s ease; }
+</style>
+<link rel="icon" type="image/png" href="favicon.png">
+</head>
+<body>
+<div class="stage"><div class="slide">
+  <div class="bg-mesh"></div>
+  <div class="glow glow-green" style="top:35%;left:20%;width:45%;height:50%;opacity:0.12;"></div>
+
+  <div class="brand-bar"><span class="overline">About Solace</span></div>
+  <div class="slide-num"></div>
+
+  <div class="content">
+    <div class="reveal">
+      <div class="platform-title">The Solace Platform</div>
+      <div class="title-rule"></div>
+    </div>
+
+    <div class="platform">
+      <div class="layers">
+
+        <div class="layer step" data-order="3">
+          <div class="layer-icon">
+            <svg viewBox="0 0 100 50" fill="none">
+              <line x1="12" y1="25" x2="88" y2="25" stroke="#00C895" stroke-width="1" stroke-dasharray="2 3"/>
+              <circle cx="12" cy="25" r="8" stroke="#C2F7FF" stroke-width="1.5" fill="#093B5F"/>
+              <path d="M10 21 L16 25 L10 29 Z" fill="#C2F7FF"/>
+              <path d="M50 8 Q52 23 64 25 Q52 27 50 42 Q48 27 36 25 Q48 23 50 8 Z" fill="url(#gAg)"/>
+              <path d="M66 4 Q67 10 72 11 Q67 12 66 18 Q65 12 60 11 Q65 10 66 4 Z" fill="#ABFF88"/>
+              <circle cx="88" cy="25" r="8" fill="#00C895"/>
+              <path d="M86 21 L92 25 L86 29 Z" fill="#fff"/>
+              <defs><linearGradient id="gAg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ABFF88"/><stop offset="1" stop-color="#00C895"/></linearGradient></defs>
+            </svg>
+          </div>
+          <div class="layer-name">Agentic AI</div>
+          <div class="pill">Operate in<br>Real-Time</div>
+          <ul class="points">
+            <li>Any model, any agent</li>
+            <li>Lower operating cost</li>
+            <li>Full agent lifecycle</li>
+          </ul>
+        </div>
+
+        <div class="layer step" data-order="2">
+          <div class="layer-icon">
+            <svg viewBox="0 0 100 50" fill="none">
+              <circle cx="26" cy="25" r="20" fill="#00C895" fill-opacity="0.85"/>
+              <circle cx="46" cy="25" r="20" fill="#ABFF88" fill-opacity="0.35" stroke="#ABFF88" stroke-opacity="0.6"/>
+              <circle cx="66" cy="25" r="20" fill="#C2F7FF" fill-opacity="0.2" stroke="#C2F7FF" stroke-opacity="0.5"/>
+              <circle cx="14" cy="25" r="4" fill="#fff"/>
+              <line x1="18" y1="25" x2="94" y2="25" stroke="#fff" stroke-opacity="0.6" stroke-dasharray="2 3"/>
+            </svg>
+          </div>
+          <div class="layer-name">Stream Processing</div>
+          <div class="pill">Liberate<br>Real-Time Data</div>
+          <ul class="points">
+            <li>Any DB, any data platform</li>
+            <li>Transform into context</li>
+            <li>Real-time, not batch</li>
+          </ul>
+        </div>
+
+        <div class="layer step" data-order="1">
+          <div class="layer-icon">
+            <svg viewBox="0 0 100 50" fill="none">
+              <path d="M10 12 H90 M10 38 H90 M30 12 V38 M70 12 V38" stroke="#00C895" stroke-opacity="0.35" stroke-dasharray="2 3"/>
+              <circle cx="10" cy="12" r="2.5" fill="#fff"/>
+              <circle cx="30" cy="12" r="8" fill="#093B5F" stroke="#C2F7FF" stroke-width="1.5"/>
+              <path d="M28 8 L34 12 L28 16 Z" fill="#C2F7FF"/>
+              <circle cx="56" cy="12" r="2.5" fill="#ABFF88"/>
+              <circle cx="88" cy="12" r="5" fill="#093B5F" stroke="#00C895"/>
+              <circle cx="10" cy="38" r="6" fill="#ABFF88"/>
+              <path d="M8.5 35 L13 38 L8.5 41 Z" fill="#fff"/>
+              <circle cx="38" cy="38" r="2.5" fill="#00C895"/>
+              <circle cx="66" cy="38" r="8" fill="#00C895"/>
+              <path d="M64 34 L70 38 L64 42 Z" fill="#fff"/>
+              <circle cx="90" cy="38" r="2.5" fill="#00C895" fill-opacity="0.6"/>
+            </svg>
+          </div>
+          <div class="layer-name">Event Mesh</div>
+          <div class="pill">Connect<br>Everything</div>
+          <ul class="points">
+            <li>Any protocol, any cloud</li>
+            <li>Hybrid, multi-cloud &amp; edge</li>
+            <li>High throughput, low latency</li>
+          </ul>
+        </div>
+
+      </div>
+
+      <div class="access step" data-order="4">
+        <div class="access-title">Democratize<br>&amp; Govern</div>
+        <div class="access-pill">Build at scale</div>
+        <ul class="points">
+          <li>Any builder, governed</li>
+          <li>Headless &amp; agentic</li>
+          <li>No-code to pro-code</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div></div>
+<a class="nav-prev" title="Previous slide">‹</a>
+<a class="nav-next" title="Next slide">›</a>
+<script src="deck.js"></script>
+<script src="slides.js"></script>
+<script>
+  // Each click / → reveals the next piece, bottom layer first; after the last one, the next click moves on.
+  (function () {
+    var steps = Array.prototype.slice.call(document.querySelectorAll('.step'))
+      .sort(function (a, b) { return a.dataset.order - b.dataset.order; });
+    var shown = 0;
+    window.advanceStep = function () {
+      if (shown >= steps.length) return false;
+      steps[shown++].classList.add('in');
+      return true;
+    };
+  })();
+</script>
+</body>
+</html>

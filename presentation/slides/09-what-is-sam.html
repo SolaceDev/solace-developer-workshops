@@ -2,145 +2,214 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Slide 08 · What is Solace Agent Mesh</title>
+<title>What is Solace Agent Mesh</title>
 <link rel="stylesheet" href="slides.css">
 <style>
+  /* Size everything relative to the slide so the dense diagram scales cleanly. */
+  .slide { container-type: inline-size; }
+
+  .sam {
+    position: absolute;
+    inset: 9% 3% 4.5% 4.5%;
+    display: grid;
+    grid-template-columns: 25% 1fr;
+    gap: 3%;
+    z-index: 2;
+  }
+
+  /* ---- left: headline */
+  .headline { display: flex; flex-direction: column; justify-content: center; }
   .title-serif {
     font-family: 'New Spirit', 'Georgia', serif;
     font-weight: 300;
-    font-size: clamp(2.4rem, 4.8vw, 4.2rem);
+    font-size: 3.5cqw;
     line-height: 1.1;
     letter-spacing: -0.02em;
   }
-  .pillar {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 10px 0;
-    border-bottom: 1px solid rgba(0,200,149,0.1);
+  .headline .lead { margin-top: 1.4cqw; font-size: 1.15cqw; }
+
+  /* ---- right: component diagram */
+  .right { display: flex; flex-direction: column; justify-content: center; gap: 1.08cqw; min-width: 0; }
+
+  /* inputs */
+  .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 1.44cqw; margin-left: 3.12cqw; }
+  .in-group { text-align: center; }
+  .in-label {
+    font-size: 1.14cqw; font-weight: 800; color: var(--white); margin-bottom: 0.54cqw;
   }
-  .pillar:last-child { border-bottom: none; }
-  .pillar-icon {
-    width: 36px; height: 36px;
-    border-radius: 8px;
-    background: rgba(0,200,149,0.12);
-    border: 1px solid rgba(0,200,149,0.3);
-    display: flex; align-items: center; justify-content: center;
-    flex-shrink: 0;
-    font-size: 1.1rem;
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.48cqw; }
+  .chip {
+    font-size: 0.86cqw; font-weight: 600;
+    padding: 0.34cqw 0.84cqw;
+    border-radius: 999px;
+    border: 1px solid rgba(194,247,255,0.35);
+    color: var(--sky-blue);
+    background: rgba(9,59,95,0.7);
+    white-space: nowrap;
   }
-  /* each pillar (icon + title + description) starts hidden; one click reveals one */
-  .pillar {
-    opacity: 0;
-    transform: translateY(16px);
+
+  /* platform box */
+  /* two-way arrows between inputs and Entrypoints */
+  .in-arrows {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 1.44cqw;
+    margin: -0.5cqw 0 -0.6cqw 3.12cqw;
   }
-  .pillar.in {
-    opacity: 1;
-    transform: none;
-    transition: opacity 0.5s ease, transform 0.5s ease;
+  .in-arrows > div { display: flex; justify-content: center; gap: 4.5cqw; }
+  .in-arrows svg { width: 0.9cqw; height: 2cqw; overflow: visible; }
+  .platform { display: flex; gap: 0.72cqw; }
+  .backbone {
+    writing-mode: vertical-rl; transform: rotate(180deg);
+    display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.24cqw;
+    width: 2.4cqw;
   }
-  .pillar-text strong {
-    font-size: clamp(1.05rem, 1.6vw, 1.3rem);
-    font-weight: 700;
-    color: var(--white);
+  .backbone b {
+    font-family: 'Space Mono', monospace; font-size: 0.96cqw; letter-spacing: 0.14em; color: var(--green);
+  }
+  .backbone span { font-size: 0.82cqw; color: var(--muted); }
+
+  .core {
+    flex: 1;
+    border-radius: 1.68cqw;
+    border: 1.5px solid rgba(0,200,149,0.6);
+    background:
+      radial-gradient(ellipse at 50% 40%, rgba(0,200,149,0.16), transparent 70%),
+      rgba(0,200,149,0.06);
+    padding: 0.96cqw;
+    display: grid;
+    grid-template-columns: 24% 1fr 1fr 24%;
+    grid-template-rows: auto auto auto auto auto;
+    gap: 0.6cqw;
+  }
+  .box {
+    border-radius: 0.72cqw;
+    background: rgba(3,33,59,0.78);
+    border: 1px solid rgba(0,200,149,0.28);
+    padding: 0.6cqw 0.6cqw;
+    text-align: center;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .box b {
     display: block;
-    margin-bottom: 4px;
+    font-size: 0.94cqw; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--white);
   }
-  .pillar-text span {
-    font-size: clamp(0.88rem, 1.3vw, 1.05rem);
-    color: var(--muted);
+  .box span { font-size: 0.84cqw; color: var(--muted); line-height: 1.3; }
+  /* edge components: where things enter and leave the mesh */
+  .box.edge { background: var(--grad-green); border: none; }
+  .box.edge b { color: var(--dark-blue); }
+  .box.edge span { color: var(--deep-blue); }
+
+  .entry     { grid-column: 1 / -1; }
+  .agents    { grid-column: 2 / 4; grid-row: 2 / 4; border-style: dashed; background: rgba(3,33,59,0.4); }
+  .orch      { grid-column: 2; grid-row: 4; }
+  .wf        { grid-column: 3; grid-row: 4; }
+  .conn      { grid-column: 2 / 4; grid-row: 5; }
+  .agent-icons { display: flex; justify-content: center; gap: 1.2cqw; margin-bottom: 0.48cqw; }
+  .agent-icons svg { width: 3.12cqw; height: 3.12cqw; }
+  .agents b { font-size: 1.08cqw; text-transform: none; letter-spacing: 0; color: var(--green-bright); }
+
+  /* outputs */
+  .outputs {
+    margin-left: 3.12cqw;
+    display: grid;
+    grid-template-columns: 24% 1fr 1fr 24%;
+    gap: 0.6cqw;
+    padding: 0 0.96cqw;
   }
+  .out { text-align: center; position: relative; padding-top: 1.32cqw; }
+  .out::before {
+    content: ''; position: absolute; top: 0; left: 50%; height: 0.96cqw;
+    border-left: 1.5px dashed rgba(0,200,149,0.6);
+  }
+  .out b { display: block; font-size: 0.94cqw; font-weight: 800; color: var(--white); }
+  .out span { font-size: 0.82cqw; color: var(--muted); line-height: 1.35; display: block; }
+
 </style>
 <link rel="icon" type="image/png" href="favicon.png">
 </head>
 <body>
 <div class="stage"><div class="slide">
   <div class="bg-mesh"></div>
-  <div class="glow glow-green" style="top:15%;right:0%;width:35%;height:55%;opacity:0.1;"></div>
+  <div class="glow glow-green" style="top:20%;right:10%;width:45%;height:55%;opacity:0.1;"></div>
 
   <div class="brand-bar"><span class="overline">Solace Agent Mesh · Overview</span></div>
-  <div class="slide-num">09 / 13</div>
+  <div class="slide-num"></div>
 
-  <div class="content" style="flex-direction:row;align-items:center;gap:5%;">
-    <div style="flex:0 0 44%;">
-      <div class="overline reveal" style="margin-bottom:12px;">Solace Agent Mesh</div>
+  <div class="sam">
+    <!-- headline -->
+    <div class="headline">
       <div class="title-serif reveal d1">
         Agent Development<br>
         <span style="color:var(--green);">&amp; Runtime</span><br>
         Platform
       </div>
-      <p class="lead reveal d2" style="margin-top:16px;font-size:clamp(0.85rem,1.3vw,1.05rem);">
+      <p class="lead reveal d2">
         A Go-based, event-driven agent development and runtime agentic platform.
       </p>
     </div>
 
-    <div style="flex:1;display:flex;flex-direction:column;gap:0;" class="reveal d3">
-      <div class="pillar">
-        <div class="pillar-icon">⚡</div>
-        <div class="pillar-text">
-          <strong>Event-Driven Runtime</strong>
-          <span>Agents run as always-on workers embedded in your event-driven architecture</span>
+    <div class="right reveal d2">
+      <!-- who and what comes in -->
+      <div class="inputs">
+        <div class="in-group">
+          <div class="in-label">People</div>
+          <div class="chips">
+            <span class="chip">WhatsApp</span><span class="chip">Web Chat UI</span><span class="chip">Slack UI</span><span class="chip">Teams UI</span>
+          </div>
+        </div>
+        <div class="in-group">
+          <div class="in-label">Apps &amp; Agents</div>
+          <div class="chips">
+            <span class="chip">Enterprise Apps</span><span class="chip">Real-Time Events</span><span class="chip">Webhook Events</span><span class="chip">MCP</span>
+          </div>
         </div>
       </div>
-      <div class="pillar">
-        <div class="pillar-icon">⚙️</div>
-        <div class="pillar-text">
-          <strong>CLI Tooling</strong>
-          <span>Config scaffolding, declarative push/pull, and lifecycle management</span>
+
+      <div class="in-arrows"><div><svg viewBox="0 0 12 28"><line x1="6" y1="4" x2="6" y2="24" stroke="#00C895" stroke-width="1.6" stroke-dasharray="3 3"/><path d="M1 9 L6 1 L11 9 M1 19 L6 27 L11 19" fill="none" stroke="#00C895" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><svg viewBox="0 0 12 28"><line x1="6" y1="4" x2="6" y2="24" stroke="#00C895" stroke-width="1.6" stroke-dasharray="3 3"/><path d="M1 9 L6 1 L11 9 M1 19 L6 27 L11 19" fill="none" stroke="#00C895" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><svg viewBox="0 0 12 28"><line x1="6" y1="4" x2="6" y2="24" stroke="#00C895" stroke-width="1.6" stroke-dasharray="3 3"/><path d="M1 9 L6 1 L11 9 M1 19 L6 27 L11 19" fill="none" stroke="#00C895" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><svg viewBox="0 0 12 28"><line x1="6" y1="4" x2="6" y2="24" stroke="#00C895" stroke-width="1.6" stroke-dasharray="3 3"/><path d="M1 9 L6 1 L11 9 M1 19 L6 27 L11 19" fill="none" stroke="#00C895" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><svg viewBox="0 0 12 28"><line x1="6" y1="4" x2="6" y2="24" stroke="#00C895" stroke-width="1.6" stroke-dasharray="3 3"/><path d="M1 9 L6 1 L11 9 M1 19 L6 27 L11 19" fill="none" stroke="#00C895" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><svg viewBox="0 0 12 28"><line x1="6" y1="4" x2="6" y2="24" stroke="#00C895" stroke-width="1.6" stroke-dasharray="3 3"/><path d="M1 9 L6 1 L11 9 M1 19 L6 27 L11 19" fill="none" stroke="#00C895" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+
+      <!-- the platform -->
+      <div class="platform">
+        <div class="backbone"><b>EVENT MESH</b><span>Agent messaging backbone</span></div>
+        <div class="core">
+          <div class="box edge entry"><b>Entrypoints</b><span>Secure, Session Management</span></div>
+
+          <div class="box" style="grid-column:1;grid-row:2;"><b>Observability</b><span>Visualizer, OpenTelemetry</span></div>
+          <div class="box" style="grid-column:1;grid-row:3;"><b>Smart Context Management</b><span>Cost, Accuracy, Speed</span></div>
+          <div class="box" style="grid-column:1;grid-row:4;"><b>Agent Coding</b><span>CLI / GitOps, Pro-Code / Config</span></div>
+          <div class="box edge" style="grid-column:1;grid-row:5;"><b>Agent Link</b><span>External Agents</span></div>
+
+          <div class="box agents">
+            <div class="agent-icons">
+              <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="none" stroke="#ABFF88" stroke-width="2"/><path d="M20 8 Q21.5 18.5 32 20 Q21.5 21.5 20 32 Q18.5 21.5 8 20 Q18.5 18.5 20 8 Z" fill="none" stroke="#ABFF88" stroke-width="2"/></svg>
+              <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="none" stroke="#ABFF88" stroke-width="2"/><path d="M20 8 Q21.5 18.5 32 20 Q21.5 21.5 20 32 Q18.5 21.5 8 20 Q18.5 18.5 20 8 Z" fill="none" stroke="#ABFF88" stroke-width="2"/></svg>
+              <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="none" stroke="#ABFF88" stroke-width="2"/><path d="M20 8 Q21.5 18.5 32 20 Q21.5 21.5 20 32 Q18.5 21.5 8 20 Q18.5 18.5 20 8 Z" fill="none" stroke="#ABFF88" stroke-width="2"/></svg>
+            </div>
+            <b>Natively-built Agents</b>
+          </div>
+          <div class="box orch"><b>Orchestrator</b><span>Dynamic, Flexible</span></div>
+          <div class="box wf"><b>Workflows</b><span>Planned, Predictable</span></div>
+          <div class="box edge conn"><b>Connectors</b><span>Data Access, Real-Time Context</span></div>
+
+          <div class="box" style="grid-column:4;grid-row:2;"><b>Agent Builder</b><span>AI Assist, No-Code</span></div>
+          <div class="box" style="grid-column:4;grid-row:3;"><b>Evals</b><span>Performance, Reliability</span></div>
+          <div class="box" style="grid-column:4;grid-row:4;"><b>Toolsets</b><span>Analytics, Artifacts, Custom, Skills</span></div>
+          <div class="box edge" style="grid-column:4;grid-row:5;"><b>AI Services</b><span>Any LLM or SLM</span></div>
         </div>
       </div>
-      <div class="pillar">
-        <div class="pillar-icon">📋</div>
-        <div class="pillar-text">
-          <strong>Declarative Configuration</strong>
-          <span>Define agents, tools, and integrations as code. Version-controlled and repeatable.</span>
-        </div>
-      </div>
-      <div class="pillar">
-        <div class="pillar-icon">🔌</div>
-        <div class="pillar-text">
-          <strong>Entrypoint Integrations</strong>
-          <span>The entry and exit layer the ADLC stages depend on</span>
-        </div>
-      </div>
-      <div class="pillar">
-        <div class="pillar-icon">🧰</div>
-        <div class="pillar-text">
-          <strong>Custom Tools</strong>
-          <span>Extend agents with Go or Python tool SDKs, toolsets, and reusable skills</span>
-        </div>
-      </div>
-      <div class="pillar">
-        <div class="pillar-icon">🔗</div>
-        <div class="pillar-text">
-          <strong>Connectors</strong>
-          <span>No-code access to databases, REST/OpenAPI, MCP, knowledge bases, Slack, and event mesh</span>
-        </div>
-      </div>
-      <div class="pillar">
-        <div class="pillar-icon">🔀</div>
-        <div class="pillar-text">
-          <strong>Workflows</strong>
-          <span>Deterministic multi-step flows that orchestrate agents and tools for business process automation</span>
-        </div>
+
+      <!-- what it reaches -->
+      <div class="outputs">
+        <div class="out"><b>3rd-Party Agents</b><span>LangChain, AutoGen, Google ADK, AgentCore, …</span></div>
+        <div class="out"><b>Databases, DWs, Data Lakes</b></div>
+        <div class="out"><b>Enterprise Apps &amp; MCP Servers</b></div>
+        <div class="out"><b>100+ LLMs / SLMs</b><span>Anthropic, Bedrock, Gemini, OpenAI, …</span></div>
       </div>
     </div>
   </div>
 </div></div>
-<a class="nav-prev" href="08-nondeterminism.html" title="Previous slide">‹</a>
-<a class="nav-next" href="10-process-types.html" title="Next slide">›</a>
+<a class="nav-prev" title="Previous slide">‹</a>
+<a class="nav-next" title="Next slide">›</a>
+<script src="deck.js"></script>
 <script src="slides.js"></script>
-<script>
-  // Each click / → reveals the next pillar; after the last one, the next click moves on.
-  (function () {
-    var pillars = document.querySelectorAll('.pillar');
-    var shown = 0;
-    window.advanceStep = function () {
-      if (shown >= pillars.length) return false;
-      pillars[shown++].classList.add('in');
-      return true;
-    };
-  })();
-</script>
 </body>
 </html>

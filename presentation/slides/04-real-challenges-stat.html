@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Slide 04 · The Real Challenges</title>
+<title>The Real Challenges</title>
 <link rel="stylesheet" href="slides.css">
 <style>
   /* ── two-column layout ── */
@@ -246,20 +246,20 @@
 
   </div>
 
-  <div class="caption step-hidden" id="stepCaption">An 80 / 20 problem. The 80% is below the surface.</div>
 
 </div></div>
-<a class="nav-prev" href="03-takeaways.html" title="Previous slide">‹</a>
+<a class="nav-prev" href="01-title.html" title="Previous slide">‹</a>
 <a class="nav-next" href="05-operational-challenges.html" title="Next slide">›</a>
+<script src="deck.js"></script>
 <script src="slides.js"></script>
 <script>
-  // Click / → reveals the 80% section and the caption; the next click moves on.
+  // Click / → reveals the 80% section; the next click moves on.
   (function () {
     var revealed = false;
     window.advanceStep = function () {
       if (revealed) return false;
       revealed = true;
-      ['stepBelow', 'stepCaption'].forEach(function (id, i) {
+      ['stepBelow'].forEach(function (id, i) {
         var el = document.getElementById(id);
         el.classList.remove('step-hidden');
         el.style.transitionDelay = (i * 0.25) + 's';

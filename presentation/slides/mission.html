@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Our Mission</title>
+<link rel="stylesheet" href="slides.css">
+<style>
+  .mission {
+    font-size: clamp(2.8rem, 6vw, 5.2rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
+    max-width: 18ch;
+  }
+  .mission .hl { color: var(--green); }
+  .mission-rule {
+    width: 120px; height: 3px;
+    background: var(--grad-green);
+    border-radius: 2px;
+  }
+</style>
+<link rel="icon" type="image/png" href="favicon.png">
+</head>
+<body>
+<div class="stage"><div class="slide">
+  <div class="bg-mesh"></div>
+  <div class="glow glow-green" style="top:20%;left:30%;width:40%;height:50%;opacity:0.12;"></div>
+
+  <div class="brand-bar"><span class="overline">About Solace</span></div>
+  <div class="slide-num"></div>
+
+  <div class="content" style="align-items:center;justify-content:center;text-align:center;gap:28px;">
+    <div class="overline reveal">The Solace Mission</div>
+    <div class="mission reveal d1">
+      To enable organizations to <span class="hl">connect everything</span>
+      and <span class="hl">operate in real-time</span>
+    </div>
+    <div class="mission-rule reveal d2"></div>
+  </div>
+</div></div>
+<a class="nav-prev" title="Previous slide">‹</a>
+<a class="nav-next" title="Next slide">›</a>
+<script src="deck.js"></script>
+<script src="slides.js"></script>
+</body>
+</html>
