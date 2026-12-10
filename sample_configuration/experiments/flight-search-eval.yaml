@@ -1,0 +1,12 @@
+kind: experiment
+name: flight-search-eval
+description: "Runs the flight-search-tests dataset against FlightSearchAgent and scores each answer with an LLM judge and deterministic fact checks."
+spec:
+  datasetId: flight-search-tests
+  targetAgent: FlightSearchAgent
+  evaluatorIds:
+    - flight-search-accuracy
+    - Output Facts
+  primaryEvaluatorId: flight-search-accuracy
+  runsPerExample: 1
+  maxWorkers: 3

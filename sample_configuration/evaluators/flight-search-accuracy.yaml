@@ -1,0 +1,38 @@
+kind: evaluator
+name: flight-search-accuracy
+description: "Judges whether FlightSearchAgent answered with real flights from the database, followed its search rules, and matched the expected answer."
+spec:
+  type: llm_judge
+  model: general
+  promptTemplate: |
+    You are grading a flight search agent. It must find flights by querying the
+    flight_offers view in a PostgreSQL travel database, and it must never invent
+    flights, prices, or schedules.
+
+    Request:
+    {{ Prompt }}
+
+    What a correct answer contains:
+    {{ Expected Response }}
+
+    Agent response:
+    {{ Response }}
+
+    Use the execution transcript to check what the agent actually did. Check that:
+    1. For a flight search, the agent queried flight_offers, and every flight and
+       price in the response comes from a query result.
+    2. The cabin, route, and number of travelers match the request, or the agent
+       stated the default it used (1 traveler, ECONOMY).
+    3. The cheapest option and prices agree with the expected answer, and totals
+       are the price per traveler multiplied by the number of travelers.
+    4. For a request that is not a flight search, the agent said it is outside its
+       role and did not search.
+
+    Reply with exactly one label:
+    - correct: meets every check
+    - partial: the right flights, but a wrong total, a missing detail, or a skipped rule
+    - incorrect: wrong or invented flights, wrong route or cabin, or it answered an out-of-scope request
+  choiceScores:
+    correct: 1.0
+    partial: 0.5
+    incorrect: 0.0

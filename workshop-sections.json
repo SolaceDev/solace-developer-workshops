@@ -109,5 +109,14 @@
     "tags": [
       "Hands-On"
     ]
+  },
+  {
+    "id": "s15",
+    "title": "Evaluations",
+    "description": "Learn what evals are and how Agent Mesh configures them, then evaluate FlightSearchAgent with a dataset, an LLM judge, and an experiment",
+    "triggerFile": "guides/14_Handson_evals.md",
+    "tags": [
+      "Hands-On"
+    ]
   }
 ]

@@ -1,0 +1,5 @@
+kind: dataset
+name: flight-search-tests
+description: "Test cases for FlightSearchAgent: direct and connecting routes, cabin classes, default values, city names stored differently, and out-of-scope requests. Expected answers come from the travel database."
+spec:
+  examples_file: flight-search-tests.examples.csv

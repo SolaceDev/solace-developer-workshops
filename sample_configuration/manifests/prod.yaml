@@ -19,3 +19,9 @@ resources:
     - TravelPlanningWorkflow
   entrypoints:
     - trip-requests
+  datasets:
+    - flight-search-tests
+  evaluators:
+    - flight-search-accuracy
+  experiments:
+    - flight-search-eval

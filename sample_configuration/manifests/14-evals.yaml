@@ -1,0 +1,27 @@
+kind: manifest
+name: 14-evals
+description: Adds a dataset, an LLM judge, and an experiment that evaluate FlightSearchAgent
+target:
+  url: http://localhost:8800
+resources:
+  toolsets:
+    - travel-planner
+  connectors:
+    - flights-db
+    - hotels-db
+    - places-mcp
+  agents:
+    - FlightSearchAgent
+    - HotelSearchAgent
+    - LocalExperiencesAgent
+    - TravelOrchestratorAgent
+  workflows:
+    - TravelPlanningWorkflow
+  entrypoints:
+    - trip-requests
+  datasets:
+    - flight-search-tests
+  evaluators:
+    - flight-search-accuracy
+  experiments:
+    - flight-search-eval
