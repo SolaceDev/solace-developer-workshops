@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#093B5F"/>
+    </marker>
+    <marker id="arrowG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#00A878"/>
+    </marker>
+    <marker id="arrowO" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#E08E0B"/>
+    </marker>
+    <style>
+      text { font-family: Figtree, 'Segoe UI', Helvetica, Arial, sans-serif; }
+      .h { font-size: 17px; font-weight: 700; fill: #093B5F; }
+      .s { font-size: 13px; fill: #3D5A73; }
+      .w { font-size: 17px; font-weight: 700; fill: #FFFFFF; }
+      .mono { font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; }
+      .step { font-size: 13px; font-weight: 700; fill: #FFFFFF; }
+      .lbl { font-size: 13px; font-weight: 600; fill: #093B5F; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="660" fill="#FFFFFF"/>
+  <text x="600" y="38" text-anchor="middle" font-size="21" font-weight="700" fill="#093B5F">Event-driven trip planning with an event mesh entrypoint</text>
+
+  <!-- ===== Publisher ===== -->
+  <rect x="60" y="80" width="300" height="90" rx="8" fill="#FFFFFF" stroke="#093B5F" stroke-width="1.5"/>
+  <text x="210" y="116" text-anchor="middle" class="h">Booking portal</text>
+  <text x="210" y="142" text-anchor="middle" class="s">Publishes a trip request event</text>
+
+  <!-- ===== Subscribers ===== -->
+  <text x="950" y="70" text-anchor="middle" class="lbl">Subscribers</text>
+  <rect x="760" y="80" width="118" height="90" rx="8" fill="#FFFFFF" stroke="#093B5F" stroke-width="1.5"/>
+  <text x="819" y="120" text-anchor="middle" class="h">Booking</text>
+  <text x="819" y="142" text-anchor="middle" class="h">portal</text>
+  <rect x="891" y="80" width="118" height="90" rx="8" fill="#FFFFFF" stroke="#093B5F" stroke-width="1.5"/>
+  <text x="950" y="120" text-anchor="middle" class="h">Email</text>
+  <text x="950" y="142" text-anchor="middle" class="h">service</text>
+  <rect x="1022" y="80" width="118" height="90" rx="8" fill="#FFFFFF" stroke="#093B5F" stroke-width="1.5"/>
+  <text x="1081" y="132" text-anchor="middle" class="h">Approvals</text>
+
+  <!-- ===== Broker ===== -->
+  <rect x="40" y="250" width="1120" height="110" rx="10" fill="#093B5F"/>
+  <text x="600" y="278" text-anchor="middle" class="w">Solace event broker</text>
+
+  <!-- request topic -->
+  <rect x="60" y="294" width="400" height="48" rx="6" fill="#FFF4E0" stroke="#FCA829" stroke-width="1.5"/>
+  <text x="260" y="313" text-anchor="middle" class="s" font-weight="700" fill="#B36B00">trip requested</text>
+  <text x="260" y="332" text-anchor="middle" class="mono" fill="#093B5F">acme/travel/trip/requested/v1/London/Paris</text>
+
+  <!-- planned / failed topics -->
+  <rect x="740" y="294" width="400" height="48" rx="6" fill="#E3F8F0" stroke="#00C895" stroke-width="1.5"/>
+  <text x="940" y="313" text-anchor="middle" class="s" font-weight="700" fill="#007A57">trip planned  ·  trip failed</text>
+  <text x="940" y="332" text-anchor="middle" class="mono" fill="#093B5F">acme/travel/trip/planned/v1  ·  …/failed/v1</text>
+
+  <!-- ===== Agent Mesh ===== -->
+  <rect x="200" y="440" width="800" height="190" rx="10" fill="#F4F6F8" stroke="#00C895" stroke-width="2"/>
+  <text x="600" y="468" text-anchor="middle" class="h">Solace Agent Mesh</text>
+
+  <!-- entrypoint -->
+  <rect x="230" y="488" width="250" height="118" rx="8" fill="#FFFFFF" stroke="#093B5F" stroke-width="1.5"/>
+  <text x="355" y="520" text-anchor="middle" class="h">trip-requests</text>
+  <text x="355" y="542" text-anchor="middle" class="s">event mesh entrypoint</text>
+  <text x="355" y="570" text-anchor="middle" class="mono" fill="#3D5A73">subscribes to</text>
+  <text x="355" y="590" text-anchor="middle" class="mono" fill="#3D5A73">…/requested/v1/&gt;</text>
+
+  <!-- workflow -->
+  <rect x="560" y="488" width="410" height="118" rx="8" fill="#FFFFFF" stroke="#093B5F" stroke-width="1.5"/>
+  <text x="765" y="516" text-anchor="middle" class="h">TravelPlanningWorkflow</text>
+  <!-- nodes -->
+  <g>
+    <rect x="627" y="528" width="85" height="26" rx="13" fill="#E8EEF3"/><text x="669" y="546" text-anchor="middle" class="s">flights</text>
+    <rect x="722" y="528" width="85" height="26" rx="13" fill="#E8EEF3"/><text x="764" y="546" text-anchor="middle" class="s">hotels</text>
+    <rect x="817" y="528" width="85" height="26" rx="13" fill="#E8EEF3"/><text x="859" y="546" text-anchor="middle" class="s">local</text>
+    <line x1="765" y1="557" x2="765" y2="570" stroke="#8AA0B3" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="665" y="574" width="95" height="26" rx="13" fill="#E3F8F0"/><text x="712" y="592" text-anchor="middle" class="s">itinerary</text>
+    <rect x="770" y="574" width="95" height="26" rx="13" fill="#E3F8F0"/><text x="817" y="592" text-anchor="middle" class="s">budget</text>
+  </g>
+
+  <!-- ===== Flow arrows ===== -->
+  <!-- 1: publish request -->
+  <line x1="210" y1="172" x2="210" y2="290" stroke="#E08E0B" stroke-width="2.5" marker-end="url(#arrowO)"/>
+  <circle cx="210" cy="215" r="13" fill="#E08E0B"/><text x="210" y="220" text-anchor="middle" class="step">1</text>
+  <text x="232" y="220" class="lbl">publish</text>
+
+  <!-- 2: deliver to entrypoint -->
+  <path d="M 300 344 L 300 484" fill="none" stroke="#E08E0B" stroke-width="2.5" marker-end="url(#arrowO)"/>
+  <circle cx="300" cy="400" r="13" fill="#E08E0B"/><text x="300" y="405" text-anchor="middle" class="step">2</text>
+  <text x="322" y="405" class="lbl">deliver</text>
+
+  <!-- 3: run workflow -->
+  <line x1="482" y1="547" x2="556" y2="547" stroke="#093B5F" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <circle cx="519" cy="525" r="13" fill="#093B5F"/><text x="519" y="530" text-anchor="middle" class="step">3</text>
+  <text x="519" y="580" text-anchor="middle" class="lbl">run</text>
+
+  <!-- 4: publish plan -->
+  <path d="M 900 438 L 900 346" fill="none" stroke="#00A878" stroke-width="2.5" marker-end="url(#arrowG)"/>
+  <circle cx="900" cy="400" r="13" fill="#00A878"/><text x="900" y="405" text-anchor="middle" class="step">4</text>
+  <text x="922" y="405" class="lbl">publish result</text>
+
+  <!-- 5: fan out to subscribers -->
+  <line x1="819" y1="292" x2="819" y2="174" stroke="#00A878" stroke-width="2.5" marker-end="url(#arrowG)"/>
+  <line x1="950" y1="292" x2="950" y2="174" stroke="#00A878" stroke-width="2.5" marker-end="url(#arrowG)"/>
+  <line x1="1081" y1="292" x2="1081" y2="174" stroke="#00A878" stroke-width="2.5" marker-end="url(#arrowG)"/>
+  <circle cx="885" cy="215" r="13" fill="#00A878"/><text x="885" y="220" text-anchor="middle" class="step">5</text>
+  <text x="1016" y="220" text-anchor="middle" class="lbl">deliver</text>
+</svg>
