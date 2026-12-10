@@ -71,13 +71,17 @@ Build four general-purpose agents that use Agent Mesh built-in tools, then have 
 
 ## Step 2: Interact with the agents
 
-1. Open the **Agents** tab and confirm the four new agents are listed
+1. Open **Agent Mesh** in the left menu and confirm the four new agents are listed
 
     <div align="center">
-      <img src="./img/hiring_agents.png" alt="New agents" width="50%" style="box-shadow: 0 4px 8px rgb(0,200,130); border-radius: 8px;">
+      <img src="./img/agent_mesh_nav.png" alt="Agent Mesh in the left menu" width="30%" style="box-shadow: 0 4px 8px rgb(0,200,130); border-radius: 8px;">
     </div>
 
-    > Hint: Click the hierarchical view to see how the agents relate to the orchestrator.
+1. Switch the layout to **Hierarchical** to see how the agents relate to the orchestrator
+
+    <div align="center">
+      <img src="./img/hierarchical_view.png" alt="Hierarchical layout of the agents" width="50%" style="box-shadow: 0 4px 8px rgb(0,200,130); border-radius: 8px;">
+    </div>
 
 1. Click `+ New Chat`
 

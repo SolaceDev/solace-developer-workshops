@@ -18,7 +18,7 @@ curl -s http://ec2-18-189-171-185.us-east-2.compute.amazonaws.com:10000/health
 
 ## Step 2: Connect the external agent
 
-1. Go to **Builder → Agent Management → Add Agent → Connect External Agent**
+1. Go to **Builder → Agents → Add Agent → Connect External Agent**
 
 1. **Provide Agent Location:** fill in the form
 
@@ -49,7 +49,7 @@ curl -s http://ec2-18-189-171-185.us-east-2.compute.amazonaws.com:10000/health
 
 ## Verify the agent
 
-1. Go to **Builder → Agent Management**
+1. Go to **Builder → Agents**
 1. Confirm `WeatherAdvisorAgent` is listed with the status **Deployed**
 
 ---
